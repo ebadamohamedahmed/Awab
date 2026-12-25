@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ground">#E9EEF3</color>
+    <color name="tide">#0F6573</color>
+    <color name="icon_night">#17265A</color>
+</resources>

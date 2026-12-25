@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from '../src/times.js';
+import * as H from '../src/hijri.js';
+import { AZKAR } from '../src/azkar.js';
+import { expand, quranDuas } from '../build.mjs';
+import { HADITH, DUAS, pick } from '../src/daily.js';
+
+const S = { method: 'auto', offsets: {}, muted: {} };
+const hm = (d, tz) => { const c = T.civil(d, tz); return `${String(c.h).padStart(2, '0')}:${String(c.min).padStart(2, '0')}`; };
+const row = (l, y, m, d, s = S) => { const t = T.dayTimes(l, s, { y, m, d }); return T.KEYS.map(k => hm(t[k], l.tz)); };
+const min = x => { const [h, m] = x.split(':'); return h * 60 + +m; };
+
+test('عجمان: ضمن ثلاث دقائق من جدول خليج تايمز، والفجر والشروق ضمن دقيقة', () => {
+  const kt = { 1: '05:25 06:43 12:11 15:09 17:32 18:50', 5: '05:28 06:46 12:12 15:10 17:32 18:51', 10: '05:31 06:49 12:14 15:11 17:33 18:52', 16: '05:34 06:53 12:17 15:13 17:36 18:54', 25: '05:39 06:58 12:22 15:18 17:40 18:59' };
+  assert.equal(T.CITIES[0].name, 'عجمان');
+  for (const [d, r] of Object.entries(kt)) row(T.CITIES[0], 2026, 12, +d).forEach((v, i) => assert.ok(Math.abs(min(v) - min(r.split(' ')[i])) <= (i < 2 ? 1 : 3), `${d} ${T.KEYS[i]} ${v} مقابل ${r}`));
+});
+test('كل المدن: ترتيب صحيح للأوقات طوال 2027', () => {
+  for (const c of T.CITIES) for (let i = 0; i < 365; i += 9) {
+    const day = T.addDays({ y: 2027, m: 1, d: 1 }, i), t = T.dayTimes(c, S, day);
+    for (let k = 0; k < 6; k++) { assert.ok(t[T.KEYS[k]], `${c.name} ${JSON.stringify(day)} ${T.KEYS[k]}`); if (k) assert.ok(t[T.KEYS[k]] > t[T.KEYS[k - 1]], `${c.name} ${JSON.stringify(day)} ${T.KEYS[k]}`); }
+  }
+});
+test('السنوات خارج مدى الجداول تبقى محسوبة', () => assert.ok(T.dayTimes(T.CITIES[0], S, { y: 2035, m: 6, d: 1 }).fajr));
+test('الحنفي أبعد من الجمهور، والتعديل بالدقائق يعمل', () => {
+  for (const c of T.CITIES) { const d = { y: 2027, m: 3, d: 1 }; assert.ok(T.dayTimes(c, { ...S, hanafi: true }, d).asr > T.dayTimes(c, S, d).asr, c.name); }
+  const d = { y: 2027, m: 3, d: 1 }; assert.equal(T.dayTimes(T.CITIES[0], { ...S, offsets: { asr: 3 } }, d).asr - T.dayTimes(T.CITIES[0], S, d).asr, 180000);
+});
+test('تحديد الموقع يختار الجهة الصحيحة', () => {
+  const l = T.locate(25.4, 55.48, 'Asia/Dubai'); assert.equal(l.method, 'uae'); assert.equal(l.name, 'عجمان');
+  assert.equal(T.locate(21.42, 39.82, 'Asia/Riyadh').method, 'saudi');
+  assert.equal(T.locate(30.05, 31.24, 'Africa/Cairo').method, 'egypt');
+  assert.equal(T.locate(-33.87, 151.2, 'Australia/Sydney').method, 'adhan:MuslimWorldLeague');
+});
+test('القبلة', () => {
+  assert.ok(Math.abs(T.qibla(51.5072, -0.1276) - 119) < 0.5); // لندن
+  assert.ok(Math.abs(T.qibla(40.7128, -74.006) - 58.5) < 0.5); // نيويورك
+  assert.ok(Math.abs(T.qibla(30.0444, 31.2357) - 136.1) < 0.6); // القاهرة
+});
+test('الهجري يطابق أم القرى، والتحويل عكسي', () => {
+  assert.deepEqual(H.toHijri({ y: 2026, m: 12, d: 25 }), { y: 1448, m: 7, d: 16 });
+  const f = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  for (let i = 0; i < 18000; i += 1) {
+    const g = T.addDays({ y: 2019, m: 1, d: 1 }, i), h = H.toHijri(g), o = {};
+    for (const p of f.formatToParts(Date.UTC(g.y, g.m - 1, g.d))) o[p.type] = parseInt(p.value);
+    assert.deepEqual(h, { y: o.year, m: o.month, d: o.day }); assert.deepEqual(H.fromHijri(h), g);
+  }
+  assert.equal(H.toHijri({ y: 2026, m: 12, d: 25 }, 1).d, 17);
+});
+test('الصلاة القادمة بعد العشاء هي فجر الغد', () => {
+  const n = T.nextPrayer(T.CITIES[0], S, new Date('2026-12-25T20:00:00Z')); assert.equal(n.key, 'fajr'); assert.ok(n.at > new Date('2026-12-26T00:00Z'));
+});
+test('جدول التنبيهات', () => {
+  const at = new Date('2026-12-25T00:00:00Z'), s = { ...S, notify: true, before: 10, azkarNotify: true, muted: { isha: true } };
+  const l = T.buildSchedule(T.CITIES[0], s, at, 365).split('\n').map(x => x.split('|'));
+  assert.ok(l.every(x => x.length === 4) && l.every((x, i) => !i || +x[0] >= +l[i - 1][0]) && +l[0][0] > +at);
+  assert.equal(l.filter(x => x[1] === 'prayer').length, 365 * 4); assert.ok(!l.some(x => x[2].includes('العشاء')));
+  assert.ok(l.some(x => x[2] === 'حان وقت صلاة الجمعة'));
+  assert.equal(T.buildSchedule(T.CITIES[0], { ...s, notify: false, azkarNotify: false }, at, 365), '');
+  assert.ok(T.buildSchedule(T.CITIES[0], { ...s, notify: false }, at, 5).split('\n').every(x => x.includes('|azkar|')));
+});
+test('الأذكار: كل عنصر له نص وعدد ومصدر', () => {
+  for (const c of expand(AZKAR)) for (const x of c.items) assert.ok(x.t && x.n > 0 && x.s, JSON.stringify(x));
+});
+test('دعوة ذي النون تبدأ من «لا إله إلا أنت»', () => {
+  const x = expand(AZKAR).find(c => c.id === 'distress').items.find(i => i.quran);
+  assert.equal(x.t.replace(/[^\u0621-\u064A ]/g, '').split(' ').slice(0, 4).join(' ').replace(/ـ/g, ''), 'لا إله إلا أنت');
+});
+test('المغرب لا يسبق الغروب الفلكي، والشروق لا يتأخر عنه', () => {
+  for (const c of T.CITIES.filter(c => c.method === 'uae')) for (let i = 0; i < 365; i += 3) {
+    const t = T.dayTimes(c, S, T.addDays({ y: 2027, m: 1, d: 1 }, i));
+    assert.ok(T.sunAltitude(t.maghrib, c.lat, c.lon) < -0.8, c.name); assert.ok(T.sunAltitude(t.sunrise, c.lat, c.lon) < -0.7, c.name);
+  }
+});
+test('حديث اليوم: لا يتكرر قبل مرور القائمة كلها، ولكل حديث مصدر ورقم', () => {
+  for (const l of [HADITH, [...quranDuas(), ...DUAS]]) {
+    const seen = new Set(); for (let i = 0; i < l.length; i++) seen.add(pick(l, T.addDays({ y: 2026, m: 12, d: 25 }, i)));
+    assert.equal(seen.size, l.length);
+  }
+  for (const x of [...HADITH, ...DUAS]) assert.match(x.s, /\(\d+\)/); for (const x of HADITH) assert.ok(x.r);
+  assert.equal(new Set(HADITH.map(x => x.t)).size, HADITH.length);
+});
+test('إشعار اليوم في الساعة المختارة ودون تنبيهات الصلاة، ويتبع التوقيت الصيفي', () => {
+  const day = c => ({ zekr: pick(DUAS, c), hadith: pick(HADITH, c) });
+  for (const name of ['عجمان', 'لندن', 'نيويورك']) {
+    const c = T.CITIES.find(x => x.name === name), at = new Date('2026-12-25T00:00:00Z');
+    const l = T.buildSchedule(c, { ...S, dailyNotify: true, dailyHour: 9 }, at, 365, day).split('\n').map(x => x.split('|'));
+    assert.ok(l.length >= 728 && l.every(x => x.length === 4 && ['daily', 'hadith'].includes(x[1]) && hm(new Date(+x[0]), c.tz) === '09:00'), name);
+  }
+});
