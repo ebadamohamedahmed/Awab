@@ -4,6 +4,8 @@
 
 ## الحصول على ملف APK
 
+**الأسهل:** نزّل أحدث إصدار من [صفحة Releases](https://github.com/ebadamohamedahmed/Awab/releases/latest).
+
 **عبر GitHub (دون تثبيت أي شيء):** ارفع محتويات هذا المجلد (ومنها `.github`) إلى جذر مستودع، ثم افتح Actions ← Build APK، ونزّل `Awab-APK` من أسفل الصفحة عند اكتمال البناء.
 
 **عبر Android Studio:** افتح المجلد، وانتظر المزامنة، ثم Build ← Build APK(s). أو من سطر الأوامر مع JDK 17:
@@ -13,6 +15,14 @@
 ```
 
 الناتج في `app/build/outputs/apk/debug/app-debug.apk`.
+
+## نشر إصدار جديد
+
+حدّث `versionCode` و`versionName` في `app/build.gradle` ونص `RELEASE_NOTES.md`، ثم ارفع وسمًا بالرقم نفسه:
+
+```
+git tag v1.4 && git push origin v1.4
+```
 
 ## البنية
 
