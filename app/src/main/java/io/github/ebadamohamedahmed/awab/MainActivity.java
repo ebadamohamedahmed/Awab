@@ -5,7 +5,9 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.LocaleManager;
 import android.app.NotificationManager;
+import android.appwidget.AppWidgetManager;
 import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
@@ -303,6 +305,44 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void widget(String data) {
+            Alarms.saveWidget(getApplicationContext(), data);
+        }
+
+        /** يفتح نافذة النظام لإضافة الويدجت. يعيد false إن لم تدعمها الشاشة الرئيسية. */
+        @JavascriptInterface
+        public boolean pinWidget() {
+            AppWidgetManager m = AppWidgetManager.getInstance(MainActivity.this);
+            return m.isRequestPinAppWidgetSupported() && m.requestPinAppWidget(new ComponentName(MainActivity.this, WidgetProvider.class), null, null);
+        }
+
+        @JavascriptInterface
+        public String status() {
+            return Diagnostics.read(getApplicationContext());
+        }
+
+        @JavascriptInterface
+        public void testAlarm(String channel, String title, String text) {
+            Alarms.test(getApplicationContext(), channel, title, text);
+        }
+
+        @JavascriptInterface
+        public void cancelTest() {
+            Alarms.cancelTest(getApplicationContext());
+        }
+
+        @JavascriptInterface
+        public void openFix(String what) {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(Diagnostics.fix(MainActivity.this, what));
+                } catch (ActivityNotFoundException e) {
+                    startActivity(new Intent(Settings.ACTION_SETTINGS));
+                }
+            });
+        }
+
+        @JavascriptInterface
         public boolean notificationsAllowed() {
             return MainActivity.this.notificationsAllowed();
         }
@@ -317,16 +357,7 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface
         public void openChannelSettings() {
-            runOnUiThread(() -> {
-                Intent i = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
-                        .putExtra(Settings.EXTRA_CHANNEL_ID, Alarms.CH_PRAYER);
-                try {
-                    startActivity(i);
-                } catch (ActivityNotFoundException e) {
-                    startActivity(new Intent(Settings.ACTION_SETTINGS));
-                }
-            });
+            openFix("channel");
         }
 
         @JavascriptInterface

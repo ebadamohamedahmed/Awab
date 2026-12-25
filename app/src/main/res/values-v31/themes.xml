@@ -6,4 +6,5 @@
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
         <item name="android:windowSplashScreenBrandingImage">@drawable/splash_wordmark</item>
     </style>
+    <dimen name="widget_radius">@android:dimen/system_app_widget_background_radius</dimen>
 </resources>

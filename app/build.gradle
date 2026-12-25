@@ -10,8 +10,8 @@ android {
         applicationId 'io.github.ebadamohamedahmed.awab'
         minSdk 26
         targetSdk 35
-        versionCode 7
-        versionName '1.4'
+        versionCode 8
+        versionName '1.5'
     }
 
     signingConfigs {
@@ -29,6 +29,10 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
+    testOptions {
+        unitTests.includeAndroidResources = true
+    }
+
     lint {
         abortOnError false
     }
@@ -36,4 +40,5 @@ android {
 
 dependencies {
     testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
 }

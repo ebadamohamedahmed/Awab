@@ -128,3 +128,30 @@ test('الترجمة: كل نص تستدعيه الواجهة أو بيانات�
     const l = T.buildSchedule(T.CITIES[0], { ...S, notify: true, before: 10, azkarNotify: true }, new Date('2026-12-25T00:00:00Z'), 8); assert.ok(!ar.test(l)); assert.ok(l.includes('Time for Jumu’ah|Ajman') && l.includes('Maghrib in 10 minutes'));
   } finally { I.setLang('ar'); }
 });
+test('رمضان: الأيام والإمساك، وعشاء أم القرى بعد ساعتين، ويتبع تصحيح الهلال', () => {
+  const c = T.CITIES[0], now = new Date('2026-12-25T08:00:00Z'), r = T.imsakiya(c, S, now), d1 = { y: 2027, m: 2, d: 8 };
+  assert.equal(r.y, 1448); assert.equal(r.days.length, 29); assert.deepEqual(r.days[0].c, d1);
+  assert.deepEqual(T.imsakiya(c, { ...S, hijri: 1 }, now).days[0].c, { y: 2027, m: 2, d: 7 });
+  assert.equal(T.imsakiya(c, S, new Date('2027-02-20T08:00:00Z')).y, 1448); assert.equal(T.imsakiya(c, S, new Date('2027-03-15T08:00:00Z')).y, 1449);
+  assert.equal(T.ramadan(d1, S).d, 1); assert.equal(T.ramadan({ y: 2027, m: 2, d: 7 }, S), null); assert.equal(T.ramadan({ y: 2027, m: 3, d: 9 }, S), null);
+  assert.equal(r.days[0].times.fajr - T.imsak(r.days[0].times, { imsak: 10 }), 600000); assert.equal(T.imsak(r.days[0].times, { imsak: 0 }), null);
+  const gap = (n, d, s = S) => { const t = T.dayTimes(T.CITIES.find(x => x.name === n), s, d); return Math.round((t.isha - t.maghrib) / 6e4); };
+  for (const n of ['مكة المكرمة', 'المنامة']) { assert.equal(gap(n, d1), 120, n); assert.equal(gap(n, { y: 2027, m: 3, d: 20 }), 90, n); }
+  assert.equal(gap('عجمان', d1, { ...S, method: 'adhan:UmmAlQura' }), 120);
+});
+test('تنبيه السحور في رمضان وحده، ونص المغرب يذكر الإفطار', () => {
+  const c = T.CITIES[0], from = new Date('2027-02-05T00:00:00Z'), rows = s => T.buildSchedule(c, { ...S, ...s }, from, 45).split('\n').map(x => x.split('|'));
+  const l = rows({ suhoor: 60 }); assert.equal(l.length, 29); assert.ok(l.every(x => x[1] === 'suhoor' && x.length === 4));
+  assert.equal(T.dayTimes(c, S, { y: 2027, m: 2, d: 8 }).fajr - l[0][0], 3600000);
+  assert.equal(rows({ notify: true }).filter(x => x[3].includes('الإفطار') && x[2].includes('المغرب')).length, 29);
+});
+test('بيانات الويدجت: سطر لكل يوم، بأوقات تطابق الشاشة، وبدايته منتصف الليل بتوقيت المدينة', () => {
+  for (const n of ['عجمان', 'لندن']) {
+    const c = T.CITIES.find(x => x.name === n), now = new Date('2026-12-25T12:00:00Z');
+    const l = T.widgetData(c, S, now, 365, { clock: d => hm(d, c.tz) + ' ص', date: () => 'أ|ب,ج' }).split('\n').map(x => x.split('|'));
+    assert.deepEqual(l[0], ['1', n]); assert.equal(l.length, 367);
+    for (const r of l.slice(1)) { assert.equal(r.length, 8); assert.equal(r[1], 'أ ب ج'); for (const e of r.slice(2)) { const f = e.split(','); assert.equal(f.length, 6); assert.equal(f[3], hm(new Date(+f[0]), c.tz)); assert.ok(+f[0] > +r[0] && +f[0] < +r[0] + 26 * 36e5); } }
+    assert.equal(hm(new Date(+l[2][0]), c.tz), '00:00'); assert.equal(l[2][3].split(',')[1], '0');
+    assert.ok(l.join('\n').includes('الإفطار بعد')); assert.ok(l[2][4].includes('الجمعة بعد'));
+  }
+});

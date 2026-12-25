@@ -8,6 +8,8 @@ import android.content.Intent;
 public final class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (intent.getAction() != null) Alarms.scheduleNext(context);
+        if (intent.getAction() == null) return;
+        Alarms.scheduleNext(context);
+        WidgetProvider.update(context); // العدّ التنازلي مبني على ساعة الجهاز منذ تشغيله
     }
 }

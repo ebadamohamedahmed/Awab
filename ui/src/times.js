@@ -7,6 +7,7 @@ import 'mihrab-methods/jordan';
 import * as adhan from 'adhan';
 import { UAE_NAMES, WORLD } from './cities.js';
 import { L, isEn, source } from './i18n.js';
+import { toHijri, fromHijri, monthLength } from './hijri.js';
 
 export const KEYS = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
 export const NAMES = { fajr: 'الفجر', sunrise: 'الشروق', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' };
@@ -102,6 +103,8 @@ export function dayTimes(loc, s, { y, m, d }) {
     p.polarCircleResolution = adhan.PolarCircleResolution.AqrabYaum;
     const t = new adhan.PrayerTimes(c, new Date(y, m - 1, d), p);
     for (const k of KEYS) out[k] = isNaN(t[k]) ? null : new Date(+t[k]);
+    // تقويم أم القرى يجعل العشاء في رمضان بعد المغرب بساعتين بدل ساعة ونصف، والمكتبة تترك ذلك للتطبيق
+    if (method === 'adhan:UmmAlQura' && out.isha && ramadan({ y, m, d }, s)) out.isha = new Date(+out.isha + 30 * 60000);
   } else {
     const place = loc.id.startsWith('uae:') ? placeById(loc.id) : nearestPlace(method, loc.lat, loc.lon).place;
     const r = timesFor(place, { year: y, month: m, day: d }, s.hanafi ? { asr: 'hanafi' } : undefined);
@@ -109,6 +112,15 @@ export function dayTimes(loc, s, { y, m, d }) {
   }
   for (const k of KEYS) if (out[k] && s.offsets?.[k]) out[k] = new Date(+out[k] + s.offsets[k] * 60000);
   return out;
+}
+
+/** التاريخ الهجري إن كان اليوم من رمضان، وإلا null. */
+export function ramadan(c, s) { const h = toHijri(c, s.hijri || 0); return h?.m === 9 ? h : null; }
+export const imsak = (t, s) => (s.imsak && t.fajr ? new Date(+t.fajr - s.imsak * 60000) : null);
+/** أيام رمضان الجاري أو القادم: [{ d, c, times }]. */
+export function imsakiya(loc, s, now) {
+  const h = toHijri(civil(now, loc.tz), s.hijri || 0), y = h.m > 9 ? h.y + 1 : h.y, first = fromHijri({ y, m: 9, d: 1 }, s.hijri || 0);
+  return { y, days: Array.from({ length: monthLength(y, 9) }, (_, i) => { const c = addDays(first, i); return { d: i + 1, c, times: dayTimes(loc, s, c) }; }) };
 }
 
 const fmtCache = {};
@@ -153,13 +165,14 @@ export function prayerChannel(s, k) {
 export function buildSchedule(loc, s, now, days, daily) {
   const ev = [], today = civil(now, loc.tz), clean = x => x.replace(/[|\n]/g, ' ');
   const push = (at, ch, title, text) => { if (at > now) ev.push([+at, ch, clean(title), clean(text)]); };
-  if (!s.notify && !s.azkarNotify && !s.dailyNotify) return '';
+  if (!s.notify && !s.azkarNotify && !s.dailyNotify && !s.suhoor) return '';
   for (let i = -1; i < days; i++) {
-    const c = addDays(today, i), t = dayTimes(loc, s, c), fri = weekday(c) === 5;
+    const c = addDays(today, i), t = dayTimes(loc, s, c), fri = weekday(c) === 5, ram = ramadan(c, s);
+    if (ram && s.suhoor && t.fajr) push(new Date(+t.fajr - s.suhoor * 60000), 'suhoor', L('وقت السحور'), L('بقي {0} دقيقة على الفجر', s.suhoor));
     for (const k of KEYS) {
       if (!s.notify || k === 'sunrise' || !t[k] || s.muted?.[k]) continue;
       const n = prayerName(k, fri), city = L(loc.name);
-      push(t[k], prayerChannel(s, k), L('حان وقت صلاة {0}', n), city);
+      push(t[k], prayerChannel(s, k), L('حان وقت صلاة {0}', n), ram && k === 'maghrib' ? `${L('حان وقت الإفطار')} · ${city}` : city);
       if (s.before) push(new Date(+t[k] - s.before * 60000), 'before', L('صلاة {0} بعد {1} دقيقة', n, s.before), city);
     }
     if (s.dailyNotify && daily) {
@@ -174,4 +187,19 @@ export function buildSchedule(loc, s, now, days, daily) {
     }
   }
   return ev.sort((a, b) => a[0] - b[0]).map(e => e.join('|')).join('\n');
+}
+
+/** بيانات الويدجت. السطر الأول «rtl|المدينة»، ثم سطر لكل يوم: «بدايته|التاريخ|لحظة,صلاة؟,الاسم,الوقت المختصر,العنوان,الوقت الكامل|…». */
+export function widgetData(loc, s, now, days, { clock, date }) {
+  const clean = x => String(x).replace(/[|,\n]/g, ' '), today = civil(now, loc.tz), out = [`${isEn() ? 0 : 1}|${clean(L(loc.name))}`];
+  for (let i = -1; i < days; i++) {
+    const c = addDays(today, i), t = dayTimes(loc, s, c), fri = weekday(c) === 5, ram = ramadan(c, s);
+    const noon = Date.UTC(c.y, c.m - 1, c.d, 12), z = civil(new Date(noon), loc.tz), diff = Date.UTC(z.y, z.m - 1, z.d, z.h, z.min) - noon;
+    const cells = KEYS.filter(k => t[k]).map(k => {
+      const full = clock(t[k]), name = prayerName(k, fri);
+      return [+t[k], k === 'sunrise' ? 0 : 1, clean(name), clean(full.replace(/ \S+$/, '')), clean(L('{0} بعد', ram && k === 'maghrib' ? L('الإفطار') : name)), clean(full)].join(',');
+    });
+    out.push([Date.UTC(c.y, c.m - 1, c.d) - diff, clean(date(c)), ...cells].join('|'));
+  }
+  return out.join('\n');
 }
