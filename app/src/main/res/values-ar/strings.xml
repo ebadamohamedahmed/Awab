@@ -8,4 +8,17 @@
     <string name="ch_before">تذكير قبل الصلاة</string>
     <string name="ch_daily">ذكر اليوم وحديثه</string>
     <string name="ch_azkar">أذكار الصباح والمساء</string>
+    <string name="ch_suhoor">السحور</string>
+    <string name="widget_name">مواقيت الصلاة</string>
+    <string name="widget_desc">الصلاة القادمة بعدّ تنازلي، ومواقيت اليوم.</string>
+    <string name="widget_empty">افتح أوّاب مرة لتظهر المواقيت هنا</string>
+    <string name="preview_fajr">الفجر</string>
+    <string name="preview_sunrise">الشروق</string>
+    <string name="preview_dhuhr">الظهر</string>
+    <string name="preview_asr">العصر</string>
+    <string name="preview_maghrib">المغرب</string>
+    <string name="preview_isha">العشاء</string>
+    <string name="preview_label">المغرب بعد</string>
+    <string name="preview_city">عجمان</string>
+    <string name="preview_date">16 رجب 1448 هـ</string>
 </resources>

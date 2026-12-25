@@ -65,7 +65,7 @@ public final class AdhanService extends Service {
         c.stopService(new Intent(c, AdhanService.class));
     }
 
-    private static boolean audible(Context c) {
+    static boolean audible(Context c) {
         AudioManager am = (AudioManager) c.getSystemService(AUDIO_SERVICE);
         NotificationManager nm = (NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
         int filter = nm.getCurrentInterruptionFilter();

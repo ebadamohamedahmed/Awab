@@ -37,6 +37,14 @@ final class Schedule {
         return out;
     }
 
+    /** يضيف حدث التجربة إلى الجدول في موضعه الزمني. */
+    static List<Event> merge(List<Event> all, List<Event> extra) {
+        List<Event> out = new ArrayList<>(all);
+        out.addAll(extra);
+        out.sort((a, b) -> Long.compare(a.at, b.at));
+        return out;
+    }
+
     /** ما حان وقته بعد آخر تنبيه عُرض ولم يتأخر كثيرًا. */
     static List<Event> due(List<Event> all, long lastShown, long now) {
         List<Event> out = new ArrayList<>();

@@ -10,7 +10,7 @@ import { L, setLang, isEn, comma, country, source, narrator, inEnglish } from '.
 const A = window.Android || null;
 const DEFAULTS = {
   loc: T.CITIES[0], method: 'auto', hanafi: false, offsets: {}, sat: true, hijri: 0, h24: false, arabicDigits: false, theme: 'auto', fs: 27,
-  lang: 'auto', notify: false, muted: {}, before: 0, azkarNotify: false, dailyNotify: false, dailyHour: 9, adhan: { list: [], voice: '', fajr: 'same', loud: false }, tas: { i: 0, n: 0, goal: 33, total: 0 },
+  lang: 'auto', notify: false, muted: {}, before: 0, azkarNotify: false, dailyNotify: false, dailyHour: 9, imsak: 10, suhoor: 0, adhan: { list: [], voice: '', fajr: 'same', loud: false }, tas: { i: 0, n: 0, goal: 33, total: 0 },
 };
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
@@ -53,16 +53,19 @@ const ICON = {
   bellOff: '<path d="M6 16V11a6 6 0 0 1 9-5.200M18 11v5l1.500 2H8M10 21h4M4 4l16 16"/>',
   share: '<circle cx="18" cy="5" r="2.500"/><circle cx="6" cy="12" r="2.500"/><circle cx="18" cy="19" r="2.500"/><path d="M8.200 10.800l7.600-4.500M8.200 13.200l7.600 4.500"/>',
   play: '<path d="M8 5.500v13l10.500-6.500z"/>', stop: '<rect x="6.500" y="6.500" width="11" height="11" rx="1.500"/>', trash: '<path d="M5 7h14M10 7V4.500h4V7M7 7l1 12.500h8L17 7M10.500 10.500v5.500M13.500 10.500v5.500"/>',
+  moon: '<path d="M19.500 14.500A8 8 0 1 1 10 4.200a6.500 6.500 0 0 0 9.500 10.300z"/>', ok: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', warn: '<path d="M12 4L2.500 20h19zM12 10v4.500M12 17.300v.2"/>', bad: '<path d="M6 6l12 12M18 6L6 18"/>',
   back: '<path d="M9 5l7 7-7 7"/>', fwd: '<path d="M15 5l-7 7 7 7"/>', down: '<path d="M6 9l6 6 6-6"/>', undo: '<path d="M4 5v5h5M4.500 10a8 8 0 1 1-.5 4"/>',
 };
 const icon = (n, s) => I(ICON[n], s, n === 'back' || n === 'fwd' ? 'flip' : '');
 const credit = x => `${x.r ? L('عن {0}، ', narrator(x.r)) : ''}${num(source(x.s))}`;
 
 const ZEKR = [...QURAN_DUAS, ...DUAS];
+const IFTAR = AZKAR.find(c => c.id === 'food').items.find(x => x.h === 'عند الإفطار');
+const span = ms => { const m = Math.round(ms / 6e4); return `${Math.floor(m / 60)}:${two(m % 60)}`; };
 const daily = c => ({ zekr: pick(ZEKR, c), hadith: pick(HADITH, c) });
 const quote = (x, kind) => `<article class="quote"><p class="t${x.quran ? ' quran' : ''}" dir="rtl" lang="ar">${x.t}</p><footer><span>${credit(x)}</span><button class="icon" data-share="${kind}" aria-label="${L('مشاركة')}">${icon('share', 22)}</button></footer></article>`;
-function share(x) {
-  const text = `${x.t}\n\n${credit(x)}`;
+const share = x => shareText(`${x.t}\n\n${credit(x)}`);
+function shareText(text) {
   if (A?.share) return A.share(text);
   const p = navigator.clipboard?.writeText(text);
   p ? p.then(() => toast(L('نُسخ النص')), () => toast(L('تعذّر النسخ'))) : toast(L('تعذّر النسخ'));
@@ -85,12 +88,15 @@ let schedTimer;
 function reschedule() {
   if (!A) return;
   clearTimeout(schedTimer);
-  schedTimer = setTimeout(() => A.schedule(T.buildSchedule(S.loc, S, now(), 365, daily)), 500);
+  schedTimer = setTimeout(() => {
+    A.schedule(T.buildSchedule(S.loc, S, now(), 365, daily));
+    A.widget?.(T.widgetData(S.loc, S, now(), 365, { clock: d => clock(d, S.loc.tz), date: c => hText(H.toHijri(c, S.hijri)) || gText(c) }));
+  }, 500);
 }
 function changed() { save(); reschedule(); }
 
 /* ---------- التنقّل ---------- */
-let tab = 'prayer', sub = null, sheetRender = null, timers = [];
+let tab = 'prayer', sub = null, sheetRender = null, sheetParent = null, timers = [];
 const TABS = [['prayer', 'الصلاة'], ['calendar', 'التقويم'], ['qibla', 'القبلة'], ['azkar', 'الأذكار']];
 function go(t, s = null) {
   timers.forEach(clearInterval); timers = [];
@@ -102,8 +108,8 @@ function go(t, s = null) {
   applyTheme();
 }
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
-function openSheet(render) { sheetRender = render; sheet.hidden = false; render(); sheet.scrollTop = 0; applyTheme(); }
-function closeSheet() { sheet.hidden = true; sheetRender = null; go(tab, sub); }
+function openSheet(render, parent = null) { sheetRender = render; sheetParent = parent; sheet.hidden = false; render(); sheet.scrollTop = 0; applyTheme(); }
+function closeSheet() { if (sheetParent) return openSheet(sheetParent); sheet.hidden = true; sheetRender = null; go(tab, sub); }
 /** يستدعيه زر الرجوع في أندرويد؛ يعيد true إن بقينا داخل التطبيق. */
 function back() {
   if (!sheet.hidden) { closeSheet(); return true; }
@@ -139,7 +145,8 @@ function prayerView() {
   const fri = T.weekday(c) === 5, label = k => T.prayerName(k, fri);
   const nextIsToday = next && times[next.key] && +times[next.key] === +next.at;
   const nextFri = next && T.weekday(T.civil(next.at, S.loc.tz)) === 5;
-  const nName = next ? T.prayerName(next.key, nextFri) : '';
+  const ram = T.ramadan(c, S), im = ram && T.imsak(times, S), iftar = ram && times.maghrib && n - times.maghrib > -10 * 6e4 && n - times.maghrib < 40 * 6e4;
+  const nName = next ? (ram && nextIsToday && next.key === 'maghrib' ? L('الإفطار') : T.prayerName(next.key, nextFri)) : '';
   const [a, b] = skyColors(T.sunAltitude(n, S.loc.lat, S.loc.lon)), ev = hij && H.eventOn(hij);
   view.innerHTML = `<div class="home">
   <section class="sky" style="background:linear-gradient(${a},${b})"><div class="sky-in">
@@ -149,7 +156,8 @@ function prayerView() {
     ${arc(times, n, nextIsToday ? next.key : '')}
   </div></section>
   <div class="cols"><div>${A && !S.notify ? `<div class="ask"><div><p>${L('التنبيهات متوقفة. فعّلها ليصلك إشعار عند دخول كل صلاة.')}</p><button class="btn" data-a="notify">${L('تفعيل')}</button></div></div>` : ''}
-  <ul class="rows">${T.KEYS.map(k => {
+  ${ram ? `<div class="ram">${icon('moon', 26)}<p>${L('اليوم {0} من رمضان', num(ram.d))}<small>${L('مدة الصيام {0}', num(span(times.maghrib - times.fajr)))}</small></p><button class="btn quiet" data-a="imsakiya">${L('الإمساكية')}</button></div>${iftar ? `<div class="iftar"><h2>${L('دعاء الإفطار')}</h2>${quote(IFTAR, 'iftar')}</div>` : ''}` : ''}
+  <ul class="rows">${im ? `<li class="${im < n ? 'past' : ''}"><span class="n">${L('الإمساك')}</span><span class="t num">${clock(im, S.loc.tz)}</span><span class="icon"></span></li>` : ''}${T.KEYS.map(k => {
     const past = times[k] && times[k] < n, isNext = nextIsToday && next.key === k, on = S.notify && !S.muted[k];
     return `<li class="${isNext ? 'now' : past ? 'past' : ''}"><span class="n">${label(k)}</span><span class="t num">${clock(times[k], S.loc.tz)}</span>${k === 'sunrise' ? '<span class="icon"></span>' : `<button class="icon" data-bell="${k}" aria-pressed="${on}" aria-label="${L('تنبيه {0}', label(k))}">${icon(on ? 'bell' : 'bellOff', 22)}</button>`}</li>`;
   }).join('')}</ul>
@@ -165,9 +173,9 @@ function prayerView() {
   };
   tick(); timers.push(setInterval(tick, 1000));
 }
-function enableNotify(then, key = 'notify') {
+function enableNotify(then, key = 'notify', val = true) {
   if (!A) { toast(L('التنبيهات تعمل داخل تطبيق أندرويد فقط')); return; }
-  if (A.notificationsAllowed()) { S[key] = true; changed(); then?.(); } else { pendingNotify = { key, then }; A.requestNotifications(); }
+  if (A.notificationsAllowed()) { S[key] = val; changed(); then?.(); } else { pendingNotify = { key, val, then }; A.requestNotifications(); }
 }
 let pendingNotify = null;
 
@@ -197,6 +205,7 @@ function calendarView() {
   <div class="mini">${T.KEYS.map(k => `<div><span>${T.prayerName(k)}</span><b class="num">${clock(times[k], S.loc.tz).replace(/ \S+$/, '')}</b></div>`).join('')}</div></div>
   <h2 class="sec">${L('المناسبات القادمة')}</h2>
   <ul class="list">${up.map(u => `<li><button class="row" data-jump="${u.h.y}-${u.h.m}-${u.h.d}"><span>${L(u.e)}<small>${hText(u.h)}${comma()}${gText(u.c)}</small></span><span class="sub">${inDays(u.i)}</span></button></li>`).join('')}</ul>
+  <button class="btn quiet wide" data-a="imsakiya">${L('إمساكية رمضان {0}', num(th.m > 9 ? th.y + 1 : th.y))}</button>
   <p class="sub">${L('التواريخ حسب تقويم أم القرى، وقد يختلف الإعلان الرسمي يومًا حسب رؤية الهلال. يمكنك ضبط الفرق من الإعدادات.')}</p></div></div>`;
 }
 
@@ -325,10 +334,68 @@ function deleteVoice(id) {
   changed(); settingsView();
 }
 
+/* ---------- رمضان ---------- */
+const short = (d, tz) => clock(d, tz).replace(/ \S+$/, '');
+function imsakiyaView() {
+  const { y, days } = T.imsakiya(S.loc, S, now()), t = today(), g = c => `${num(c.d)} ${L(H.GMONTHS[c.m - 1])}`;
+  const cols = [...(S.imsak ? [['imsak', 'الإمساك']] : []), ['fajr', 'الفجر'], ['sunrise', 'الشروق', 1], ['dhuhr', 'الظهر', 1], ['asr', 'العصر', 1], ['maghrib', 'المغرب'], ['isha', 'العشاء']];
+  const cell = (x, k) => short(k === 'imsak' ? T.imsak(x.times, S) : x.times[k], S.loc.tz);
+  sheet.innerHTML = `<header class="bar"><button class="icon" data-a="close" aria-label="${L('رجوع')}">${icon('back')}</button><h1>${L('إمساكية رمضان {0}', num(y))}</h1><button class="icon" data-a="shareImsakiya" aria-label="${L('مشاركة')}">${icon('share', 22)}</button></header>
+  <div class="body imsakiya"><p class="sub">${esc(L(S.loc.name))}${comma()}${esc(T.methodLabel(S.loc, S))}</p>
+  <table><thead><tr><th>${L('رمضان')}</th><th>${L('التاريخ')}</th>${cols.map(([k, n, w]) => `<th class="${w ? 'w' : ''}">${L(n)}</th>`).join('')}</tr></thead>
+  <tbody>${days.map(x => `<tr class="${x.c.y === t.y && x.c.m === t.m && x.c.d === t.d ? 'today' : ''}${T.weekday(x.c) === 5 ? ' fri' : ''}"><th class="num">${num(x.d)}</th><td>${g(x.c)}</td>${cols.map(([k, , w]) => `<td class="num${w ? ' w' : k === 'maghrib' ? ' m' : ''}">${cell(x, k)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+  <p class="sub">${L('بداية رمضان ونهايته حسب تقويم أم القرى، وقد تختلفان يومًا حسب رؤية الهلال.')} ${S.imsak ? L('الإمساك هنا احتياط يسبق الفجر، والصيام يبدأ مع الفجر.') : ''}</p></div>`;
+  $('.today', sheet)?.scrollIntoView({ block: 'center' });
+}
+function shareImsakiya() {
+  const { y, days } = T.imsakiya(S.loc, S, now()), c = x => short(x, S.loc.tz);
+  const text = `${L('إمساكية رمضان {0}', num(y))} · ${L(S.loc.name)}\n${[L('اليوم'), L('التاريخ'), L('الفجر'), L('المغرب'), L('العشاء')].join(' | ')}\n` + days.map(x => [num(x.d), `${num(x.c.d)}/${num(x.c.m)}`, c(x.times.fajr), c(x.times.maghrib), c(x.times.isha)].join(' | ')).join('\n');
+  shareText(text);
+}
+
+/* ---------- فحص التنبيهات ---------- */
+let checkSeen = '', checkTimer = null;
+function checkRows(st) {
+  const day = d => { const c = T.civil(d, S.loc.tz), t = today(); return `${clock(d, S.loc.tz)}${c.d === t.d && c.m === t.m ? '' : comma() + L(H.WEEKDAYS[T.weekday(c)])}`; };
+  const late = st.last ? Math.round((st.last.fired - st.last.at) / 1000) : 0, rows = [
+    [st.allowed ? 'ok' : 'bad', 'إشعارات التطبيق', st.allowed ? 'مسموحة' : 'محظورة، ولن يصلك أي تنبيه', 'app'],
+    [st.channel ? 'ok' : 'bad', 'قناة أوقات الصلاة', st.channel ? 'مفعّلة' : 'موقوفة من إعدادات الهاتف', 'channel'],
+    [st.exact ? 'ok' : 'bad', 'المنبّهات الدقيقة', st.exact ? 'مسموحة' : 'غير مسموحة، وقد تتأخر التنبيهات دقائق', 'exact'],
+    [st.restricted ? 'bad' : st.battery ? 'ok' : 'warn', 'البطارية', st.restricted ? 'التطبيق مقيّد في الخلفية، وقد لا تصل التنبيهات' : st.battery ? 'غير مقيّد' : 'محسَّن. إن تأخرت التنبيهات فاختر «غير مقيّد» من إعدادات البطارية', 'battery'],
+    [st.silent || !st.volume ? 'warn' : 'ok', 'صوت الهاتف', !st.volume ? 'صوت المنبّه صفر، ولن يُسمع الأذان' : st.silent ? 'الهاتف صامت أو في وضع عدم الإزعاج' : 'مسموع', 'sound'],
+  ];
+  const info = (i, n, x) => `<li><div class="row st-${i}">${icon(i, 24)}<span>${L(n)}<small>${x}</small></span></div></li>`;
+  return rows.map(([i, n, x, fix]) => i === 'ok' ? info(i, n, L(x)) : `<li><button class="row st-${i}" data-fix="${fix}">${icon(i, 24)}<span>${L(n)}<small>${L(x)}</small></span>${icon('fwd', 20)}</button></li>`).join('')
+    + info(st.next ? 'ok' : 'warn', 'التنبيه القادم', st.next ? `${esc(st.next.title)}${comma()}${day(new Date(st.next.at))}` : L('لا يوجد. فعّل تنبيه أوقات الصلاة من الإعدادات.'))
+    + (st.last ? info(late < 60 ? 'ok' : 'warn', 'آخر تنبيه وصل', `${esc(st.last.title)}${comma()}${day(new Date(st.last.at))}<br>${late < 5 ? L('وصل في موعده') : late < 60 ? L('تأخر {0} ثانية', num(late)) : L('تأخر {0} دقيقة', num(Math.round(late / 60)))}`) : '');
+}
+function checkView() {
+  checkSeen = '';
+  sheet.innerHTML = `<header class="bar"><button class="icon" data-a="close" aria-label="${L('رجوع')}">${icon('back')}</button><h1>${L('فحص التنبيهات')}</h1></header><div class="body">
+  <div class="trial"><p id="trial" role="status"></p><button class="btn" data-a="trial">${L('تجربة بعد دقيقة')}</button></div><ul class="list" id="checks"></ul></div>`;
+  clearInterval(checkTimer); checkTimer = setInterval(checkTick, 1000); checkTick();
+}
+function checkTick() {
+  if (sheetRender !== checkView) { clearInterval(checkTimer); return; }
+  const raw = A.status(), st = JSON.parse(raw), s = Math.ceil((st.test - Date.now()) / 1000);
+  if (raw !== checkSeen) { checkSeen = raw; $('#checks').innerHTML = checkRows(st); }
+  const msg = s > 0 ? L('اقفل الشاشة الآن. يصل التنبيه بعد {0}', num(`${Math.floor(s / 60)}:${two(s % 60)}`)) : L('يصلك تنبيه حقيقي بالصوت الذي اخترته، كما يصل عند دخول وقت الصلاة.');
+  if ($('#trial').textContent !== msg) $('#trial').textContent = msg;
+  $('[data-a=trial]', sheet).textContent = L(s > 0 ? 'إلغاء' : 'تجربة بعد دقيقة');
+  $('[data-a=trial]', sheet).dataset.on = s > 0 ? '1' : '';
+}
+function trial() {
+  if (!A.notificationsAllowed()) return enableNotify(checkView);
+  if ($('[data-a=trial]', sheet).dataset.on) A.cancelTest();
+  else A.testAlarm(T.prayerChannel(S, 'dhuhr'), L('تجربة التنبيه'), L('هكذا يصلك تنبيه الصلاة'));
+  checkTick();
+}
+
 /* ---------- الإعدادات ---------- */
 const sw = (k, label, hint, on) => `<li><button class="row" role="switch" aria-checked="${!!on}" data-sw="${k}"><span>${label}${hint ? `<small>${hint}</small>` : ''}</span><span class="sw"></span></button></li>`;
 const sel = (k, label, opts, v) => `<li><label class="row"><span>${label}</span><select data-sel="${k}">${opts.map(([a, b]) => `<option value="${a}" ${String(a) === String(v) ? 'selected' : ''}>${b}</option>`).join('')}</select></label></li>`;
 const step = (k, label, v, hint) => `<li><div class="row"><span>${label}${hint ? `<small>${hint}</small>` : ''}</span><span class="step"><button data-step="${k}:-1" aria-label="${L('إنقاص {0}', label)}">−</button><span class="num">${v > 0 ? '+' : ''}${num(v)}</span><button data-step="${k}:1" aria-label="${L('زيادة {0}', label)}">+</button></span></div></li>`;
+const nav = (a, label, hint) => `<li><button class="row" data-a="${a}"><span>${label}${hint ? `<small>${hint}</small>` : ''}</span>${icon('fwd', 20)}</button></li>`;
 function settingsView() {
   const y = sheet.scrollTop;
   sheet.innerHTML = `<header class="bar"><button class="icon" data-a="close" aria-label="${L('رجوع')}">${icon('back')}</button><h1>${L('الإعدادات')}</h1></header><div class="body">
@@ -338,14 +405,20 @@ function settingsView() {
     + (A ? `<li><button class="row" data-a="sound"><span>${L('نغمة الإشعار')}<small>${L('تُسمع عند اختيار «إشعار فقط»')}</small></span>${icon('fwd', 20)}</button></li>` : '') : ''}
   ${sw('azkarNotify', L('تذكير بأذكار الصباح والمساء'), '', S.azkarNotify)}
   ${sw('dailyNotify', L('ذكر اليوم وحديثه'), '', S.dailyNotify)}
-  ${S.dailyNotify ? sel('dailyHour', L('وقت الذكر والحديث'), [6, 7, 8, 9, 10, 12, 16, 18, 20, 21, 22].map(h => [h, h === 12 ? L('12 ظهرًا') : h < 12 ? L('{0} صباحًا', num(h)) : L('{0} مساءً', num(h - 12))]), S.dailyHour) : ''}</ul>
+  ${S.dailyNotify ? sel('dailyHour', L('وقت الذكر والحديث'), [6, 7, 8, 9, 10, 12, 16, 18, 20, 21, 22].map(h => [h, h === 12 ? L('12 ظهرًا') : h < 12 ? L('{0} صباحًا', num(h)) : L('{0} مساءً', num(h - 12))]), S.dailyHour) : ''}
+  ${A?.status ? nav('check', L('فحص التنبيهات'), L('تأكد من وصولها، وجرّبها بعد دقيقة')) : ''}</ul>
   ${adhanSettings()}
   <h2 class="sec">${L('المواقيت')}</h2><ul class="list">
   <li><button class="row" data-a="city"><span>${L('المدينة')}<small>${esc(L(S.loc.name))}</small></span>${icon('fwd', 20)}</button></li>
   ${sel('method', L('طريقة الحساب'), T.METHODS.map(([k, n]) => [k, L(n)]), S.method)}
   ${sel('hanafi', L('وقت العصر'), [['', L('الجمهور')], ['1', L('الحنفي')]], S.hanafi ? '1' : '')}</ul>
+  <h2 class="sec">${L('رمضان')}</h2><ul class="list">
+  ${sel('suhoor', L('تنبيه السحور قبل الفجر'), [[0, L('بلا')], [30, L('30 دقيقة')], [45, L('45 دقيقة')], [60, L('ساعة')], [90, L('ساعة ونصف')]], S.suhoor)}
+  ${sel('imsak', L('الإمساك قبل الفجر'), [[0, L('بلا')], [5, L('5 دقائق')], [10, L('10 دقائق')], [15, L('15 دقيقة')]], S.imsak)}
+  ${nav('imsakiya', L('الإمساكية'), '')}</ul>
   <h2 class="sec">${L('تعديل بالدقائق')}</h2><ul class="list">${T.KEYS.map(k => step('o.' + k, T.prayerName(k), S.offsets[k] || 0)).join('')}</ul>
   <h2 class="sec">${L('التقويم والعرض')}</h2><ul class="list">
+  ${A?.pinWidget ? nav('widget', L('إضافة ويدجت إلى الشاشة الرئيسية'), L('الصلاة القادمة ومواقيت اليوم')) : ''}
   ${sel('lang', isEn() ? 'Language / اللغة' : 'اللغة / Language', [['auto', L('حسب الهاتف')], ['ar', 'العربية'], ['en', 'English']], S.lang)}
   ${step('hijri', L('فرق رؤية الهلال'), S.hijri, L('اليوم: {0}', hText(H.toHijri(today(), S.hijri))))}
   ${sel('theme', L('المظهر'), [['auto', L('حسب الهاتف')], ['light', L('فاتح')], ['dark', L('داكن')]], S.theme)}
@@ -378,6 +451,8 @@ function gps() {
 const ACT = {
   city: () => openSheet(cityView), settings: () => openSheet(settingsView), close: closeSheet, back: () => back(),
   addAdhan: () => A.pickAdhan(),
+  imsakiya: () => openSheet(imsakiyaView, sheet.hidden ? null : settingsView), shareImsakiya, check: () => openSheet(checkView, settingsView), trial,
+  widget: () => { if (!A.pinWidget()) toast(L('شاشتك الرئيسية لا تدعم الإضافة من هنا. اضغط مطولًا عليها ثم اختر الأدوات.')); },
   notify: () => enableNotify(() => { toast(L('فُعّلت التنبيهات')); go('prayer'); }), gps, sound: () => A?.openChannelSettings(),
   reset: () => { const p = progress(); delete p.c[sub]; store.set('azkar', p); mem = p; azkarView(); },
   tzero: () => { S.tas.n = 0; save(); tasbihView(); },
@@ -397,6 +472,8 @@ document.addEventListener('click', e => {
   if (d.mon) { let y = cal.y, m = cal.m + +d.mon; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } if (H.validMonth(y, m)) { cal = { y, m, d: 1 }; const t = H.toHijri(today(), S.hijri); if (t.y === y && t.m === m) cal.d = t.d; calendarView(); } return; }
   if (d.jump) { const [y, m, dd] = d.jump.split('-').map(Number); cal = { y, m, d: dd }; calendarView(); view.scrollTop = 0; return; }
   if (d.cat) return go('azkar', d.cat);
+  if (d.fix) return A.openFix(d.fix);
+  if (d.share === 'iftar') return share(IFTAR);
   if (d.share) return share(/^\d+$/.test(d.share) ? HADITH[d.share] : daily(today())[d.share]);
   if (d.i) return countDhikr(b);
   if (d.goal) { S.tas.goal = +d.goal; S.tas.n = 0; save(); return tasbihView(); }
@@ -425,7 +502,8 @@ sheet.addEventListener('change', e => {
   const k = e.target.dataset.sel; if (!k) return;
   const v = e.target.value;
   if (k.startsWith('adhan.')) { S.adhan[k.slice(6)] = v; return changed(); }
-  S[k] = k === 'hanafi' ? !!v : k === 'before' || k === 'fs' || k === 'dailyHour' ? +v : v;
+  if (k === 'suhoor' && +v) { e.target.value = S.suhoor; return enableNotify(settingsView, k, +v); }
+  S[k] = k === 'hanafi' ? !!v : ['before', 'fs', 'dailyHour', 'imsak', 'suhoor'].includes(k) ? +v : v;
   if (k === 'lang') { A?.setLanguage?.(v); applyLang(); settingsView(); }
   applyTheme(); changed();
 });
@@ -440,7 +518,7 @@ function onNative(type, v) {
   } else if (type === 'locationError') toast(v === 'denied' ? L('لم يُسمح بالوصول إلى الموقع. اختر مدينتك من القائمة.') : L('تعذّر تحديد الموقع. شغّل خدمة الموقع أو اختر مدينتك من القائمة.'));
   else if (type === 'notifications') {
     const f = pendingNotify; pendingNotify = null;
-    if (v) { S[f?.key || 'notify'] = true; changed(); f?.then?.(); } else toast(L('الإشعارات محظورة. اسمح بها من إعدادات الهاتف لهذا التطبيق.'));
+    if (v) { S[f?.key || 'notify'] = f?.val ?? true; changed(); f?.then?.(); } else toast(L('الإشعارات محظورة. اسمح بها من إعدادات الهاتف لهذا التطبيق.'));
   } else if (type === 'adhanAdded') {
     S.adhan.list.push({ id: v.id, name: v.name });
     if (!S.adhan.voice) S.adhan.voice = v.id;
@@ -448,8 +526,8 @@ function onNative(type, v) {
   } else if (type === 'adhanError') toast({ size: L('الملف أكبر من 30 ميغابايت. اختر ملفًا أصغر.'), format: L('تعذّرت قراءة الملف. اختر ملفًا صوتيًا مثل MP3.'), picker: L('لا يوجد في الهاتف تطبيق لاختيار الملفات.'), missing: L('ملف الصوت غير موجود. احذفه وأضفه من جديد.') }[v]);
   else if (type === 'adhanPlaying') { playing = v; if (sheetRender === settingsView) settingsView(); }
   else if (type === 'insets') { document.documentElement.style.setProperty('--top', v[0] + 'px'); document.documentElement.style.setProperty('--bottom', v[1] + 'px'); }
-  else if (type === 'resume') { applyLang(); if (A && !A.notificationsAllowed()) { S.notify = S.azkarNotify = S.dailyNotify = false; save(); } if (sheet.hidden && !sub) go(tab); reschedule(); }
-  else if (type === 'open') { if (v === 'daily') { sheet.hidden = true; go('prayer'); view.scrollTop = $('#daily').offsetTop - 12; } else if (v === 'azkar') { const c = T.civil(now(), S.loc.tz); if (!sheet.hidden) sheet.hidden = true; go('azkar', c.h < 12 ? 'morning' : 'evening'); } }
+  else if (type === 'resume') { applyLang(); if (A && !A.notificationsAllowed()) { S.notify = S.azkarNotify = S.dailyNotify = false; S.suhoor = 0; save(); } if (sheet.hidden && !sub) go(tab); if (sheetRender === checkView) checkTick(); reschedule(); }
+  else if (type === 'open') { sheetRender = sheetParent = null; if (v === 'daily') { sheet.hidden = true; go('prayer'); view.scrollTop = $('#daily').offsetTop - 12; } else if (v === 'azkar') { const c = T.civil(now(), S.loc.tz); if (!sheet.hidden) sheet.hidden = true; go('azkar', c.h < 12 ? 'morning' : 'evening'); } }
 }
 window.App = { back, onNative };
 

@@ -9,4 +9,5 @@
     <style name="AppTheme" parent="BaseTheme">
         <item name="android:windowBackground">@drawable/splash_window</item>
     </style>
+    <dimen name="widget_radius">22dp</dimen>
 </resources>

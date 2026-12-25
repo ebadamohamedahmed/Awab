@@ -3,4 +3,8 @@
     <color name="ground">#E9EEF3</color>
     <color name="tide">#0F6573</color>
     <color name="icon_night">#17265A</color>
+    <color name="widget_text">#FFFFFF</color>
+    <color name="widget_soft">#C3CFE6</color>
+    <color name="widget_past">#93A3C7</color>
+    <color name="widget_sun">#F6B73C</color>
 </resources>

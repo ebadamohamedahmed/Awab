@@ -8,4 +8,17 @@
     <string name="ch_before">Reminder before prayer</string>
     <string name="ch_daily">Dhikr and hadith of the day</string>
     <string name="ch_azkar">Morning and evening adhkar</string>
+    <string name="ch_suhoor">Suhoor</string>
+    <string name="widget_name">Prayer times</string>
+    <string name="widget_desc">The next prayer with a countdown, and today’s times.</string>
+    <string name="widget_empty">Open Awab once to see the prayer times here</string>
+    <string name="preview_fajr">Fajr</string>
+    <string name="preview_sunrise">Sunrise</string>
+    <string name="preview_dhuhr">Dhuhr</string>
+    <string name="preview_asr">Asr</string>
+    <string name="preview_maghrib">Maghrib</string>
+    <string name="preview_isha">Isha</string>
+    <string name="preview_label">Maghrib in</string>
+    <string name="preview_city">Ajman</string>
+    <string name="preview_date">16 Rajab 1448 AH</string>
 </resources>
