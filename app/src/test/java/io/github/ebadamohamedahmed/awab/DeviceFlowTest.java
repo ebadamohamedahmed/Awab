@@ -24,11 +24,9 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
-import org.robolectric.shadows.ShadowSystemClock;
 
 import java.io.File;
 import java.io.FileOutputStream;
-import java.time.Duration;
 
 /** يشغّل المنبّهات والويدجت على نظام أندرويد محاكى، ويحفظ صور الويدجت في build/widget-shots. */
 @RunWith(RobolectricTestRunner.class)
@@ -68,12 +66,12 @@ public class DeviceFlowTest {
         long now = System.currentTimeMillis();
         Alarms.save(c, (now + 3600000) + "|prayer|العصر|عجمان");
         assertEquals(now + 3600000, alarmAt());
-        Alarms.test(c, "prayer", "تجربة", "نص");
+        Alarms.test(c, "prayer", "تجربة", "نص", 2000);
         long at = new JSONObject(Diagnostics.read(c)).getLong("test");
         assertEquals(at, alarmAt());
-        assertTrue(at - now >= 60000 && at - now < 61000);
+        assertTrue(at - now >= 2000 && at - now < 2900);
 
-        ShadowSystemClock.advanceBy(Duration.ofMillis(at - System.currentTimeMillis() + 2000));
+        Thread.sleep(at - System.currentTimeMillis() + 50); // ساعة النظام حقيقية في الاختبار
         new AlarmReceiver().onReceive(c, null);
         Notification n = shadowOf((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).getNotification(Alarms.ID_PRAYER);
         assertEquals("تجربة", n.extras.getString(Notification.EXTRA_TITLE));
@@ -82,18 +80,19 @@ public class DeviceFlowTest {
         JSONObject o = new JSONObject(Diagnostics.read(c));
         assertEquals(0, o.getLong("test"));
         assertEquals("تجربة", o.getJSONObject("last").getString("title"));
-        assertEquals(2, Math.round((o.getJSONObject("last").getLong("fired") - at) / 1000.0));
+        long late = o.getJSONObject("last").getLong("fired") - at;
+        assertTrue(late >= 0 && late < 2000);
         assertEquals("العصر", o.getJSONObject("next").getString("title"));
         assertEquals(now + 3600000, alarmAt()); // عاد إلى موعد الصلاة
     }
 
     @Test public void cancelledTestAndSuhoorChannel() throws Exception {
         long now = System.currentTimeMillis();
-        Alarms.save(c, (now + 5000) + "|suhoor|السحور|بقي 60 دقيقة");
-        Alarms.test(c, "prayer", "تجربة", "نص");
+        Alarms.save(c, (now + 500) + "|suhoor|السحور|بقي 60 دقيقة");
+        Alarms.test(c, "prayer", "تجربة", "نص", 200);
         Alarms.cancelTest(c);
         assertEquals(0, new JSONObject(Diagnostics.read(c)).getLong("test"));
-        ShadowSystemClock.advanceBy(Duration.ofSeconds(6));
+        Thread.sleep(700);
         Alarms.fire(c);
         Notification n = shadowOf((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).getNotification(15);
         assertEquals("suhoor", n.getChannelId());

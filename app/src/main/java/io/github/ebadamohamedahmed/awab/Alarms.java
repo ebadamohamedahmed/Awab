@@ -22,7 +22,7 @@ final class Alarms {
     static final String EXTRA_OPEN = "open";
     private static final String PREFS = "alarms", KEY_DATA = "data", KEY_LAST = "last";
     private static final String KEY_WIDGET = "widget", KEY_TEST = "test", KEY_LOG_AT = "log_at", KEY_LOG_FIRED = "log_fired", KEY_LOG_TITLE = "log_title";
-    private static final long TEST_DELAY_MS = 60 * 1000L;
+    static final long TEST_DELAY_MS = 60 * 1000L;
 
     private Alarms() {}
 
@@ -46,8 +46,8 @@ final class Alarms {
     }
 
     /** تنبيه تجريبي يمر بالطريق نفسه الذي تمر به تنبيهات الصلاة. */
-    static synchronized void test(Context c, String channel, String title, String text) {
-        String line = (System.currentTimeMillis() + TEST_DELAY_MS) + "|" + channel + "|" + title + "|" + text;
+    static synchronized void test(Context c, String channel, String title, String text, long delay) {
+        String line = (System.currentTimeMillis() + delay) + "|" + channel + "|" + title + "|" + text;
         prefs(c).edit().putString(KEY_TEST, line.replace('\n', ' ')).apply();
         scheduleNext(c);
     }

@@ -337,11 +337,11 @@ function deleteVoice(id) {
 /* ---------- رمضان ---------- */
 const short = (d, tz) => clock(d, tz).replace(/ \S+$/, '');
 function imsakiyaView() {
-  const { y, days } = T.imsakiya(S.loc, S, now()), t = today(), g = c => `${num(c.d)} ${L(H.GMONTHS[c.m - 1])}`;
+  const { y, days } = T.imsakiya(S.loc, S, now()), t = today(), g = c => `${num(c.d)} ${isEn() ? L(H.GMONTHS[c.m - 1]).slice(0, 3) : H.GMONTHS[c.m - 1]}`;
   const cols = [...(S.imsak ? [['imsak', 'الإمساك']] : []), ['fajr', 'الفجر'], ['sunrise', 'الشروق', 1], ['dhuhr', 'الظهر', 1], ['asr', 'العصر', 1], ['maghrib', 'المغرب'], ['isha', 'العشاء']];
   const cell = (x, k) => short(k === 'imsak' ? T.imsak(x.times, S) : x.times[k], S.loc.tz);
   sheet.innerHTML = `<header class="bar"><button class="icon" data-a="close" aria-label="${L('رجوع')}">${icon('back')}</button><h1>${L('إمساكية رمضان {0}', num(y))}</h1><button class="icon" data-a="shareImsakiya" aria-label="${L('مشاركة')}">${icon('share', 22)}</button></header>
-  <div class="body imsakiya"><p class="sub">${esc(L(S.loc.name))}${comma()}${esc(T.methodLabel(S.loc, S))}</p>
+  <div class="body imsakiya"><p class="sub">${esc(L(S.loc.name))}<br>${esc(T.methodLabel(S.loc, S))}</p>
   <table><thead><tr><th>${L('رمضان')}</th><th>${L('التاريخ')}</th>${cols.map(([k, n, w]) => `<th class="${w ? 'w' : ''}">${L(n)}</th>`).join('')}</tr></thead>
   <tbody>${days.map(x => `<tr class="${x.c.y === t.y && x.c.m === t.m && x.c.d === t.d ? 'today' : ''}${T.weekday(x.c) === 5 ? ' fri' : ''}"><th class="num">${num(x.d)}</th><td>${g(x.c)}</td>${cols.map(([k, , w]) => `<td class="num${w ? ' w' : k === 'maghrib' ? ' m' : ''}">${cell(x, k)}</td>`).join('')}</tr>`).join('')}</tbody></table>
   <p class="sub">${L('بداية رمضان ونهايته حسب تقويم أم القرى، وقد تختلفان يومًا حسب رؤية الهلال.')} ${S.imsak ? L('الإمساك هنا احتياط يسبق الفجر، والصيام يبدأ مع الفجر.') : ''}</p></div>`;

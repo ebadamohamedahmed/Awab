@@ -323,7 +323,7 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface
         public void testAlarm(String channel, String title, String text) {
-            Alarms.test(getApplicationContext(), channel, title, text);
+            Alarms.test(getApplicationContext(), channel, title, text, Alarms.TEST_DELAY_MS);
         }
 
         @JavascriptInterface
