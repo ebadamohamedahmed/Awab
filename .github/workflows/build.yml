@@ -29,10 +29,15 @@ jobs:
       - name: Check that the tag matches the app version
         if: startsWith(github.ref, 'refs/tags/v')
         run: grep -qF "versionName '${GITHUB_REF_NAME#v}'" app/build.gradle
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: robolectric-${{ hashFiles('app/build.gradle') }}
       - name: Build APK
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testDebugUnitTest assembleDebug
+          # المحاولة الثانية لانقطاع الشبكة أثناء تنزيل أدوات الاختبار
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug || ./gradlew --no-daemon testDebugUnitTest assembleDebug
           # التسجيلات المضغوطة لا يمكن تشغيلها مباشرة من ملف APK
           test "$(unzip -v app/build/outputs/apk/debug/app-debug.apk | grep -c 'Stored.*\.mp3$')" = 2
       - uses: actions/upload-artifact@v4
