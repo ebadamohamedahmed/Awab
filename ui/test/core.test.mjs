@@ -89,3 +89,12 @@ test('إشعار اليوم في الساعة المختارة ودون تنبي
     assert.ok(l.length >= 728 && l.every(x => x.length === 4 && ['daily', 'hadith'].includes(x[1]) && hm(new Date(+x[0]), c.tz) === '09:00'), name);
   }
 });
+test('قناة الأذان: صوت لكل الصلوات، وصوت مستقل للفجر، ورجوع إلى الإشعار إن حُذف الصوت', () => {
+  const list = [{ id: '1' }, { id: '2' }], c = (adhan, k) => T.prayerChannel({ adhan }, k);
+  assert.equal(T.prayerChannel({}, 'fajr'), 'prayer');
+  assert.equal(c({ list, voice: '1', fajr: 'same' }, 'fajr'), 'adhan:1:0'); assert.equal(c({ list, voice: '1', fajr: '2', loud: true }, 'fajr'), 'adhan:2:1');
+  assert.equal(c({ list, voice: '1', fajr: '' }, 'fajr'), 'prayer'); assert.equal(c({ list, voice: '1', fajr: '2' }, 'asr'), 'adhan:1:0');
+  assert.equal(c({ list, voice: '9', fajr: 'same' }, 'asr'), 'prayer');
+  const l = T.buildSchedule(T.CITIES[0], { ...S, notify: true, adhan: { list, voice: '1', fajr: '2' } }, new Date('2026-12-25T00:00:00Z'), 3).split('\n').map(x => x.split('|'));
+  assert.ok(l.every(x => x.length === 4 && x[1] === (x[2].includes('الفجر') ? 'adhan:2:0' : 'adhan:1:0')));
+});

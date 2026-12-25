@@ -143,6 +143,10 @@ svg{display:block}
 .quote footer{display:flex;align-items:center;justify-content:space-between;color:var(--soft);font-size:14px}
 .quote .icon{margin-inline-end:-10px}
 
+/* الأذان */
+.list .add{padding:12px 0}.list .add .btn{width:100%}.list .add .sub{margin-top:10px}
+.list .icon{flex:none;color:var(--tide)}.list .icon.sure{color:var(--ground);background:var(--alert);border-radius:10px}
+
 /* الشاشات العريضة: الشاشة الداخلية للهاتف القابل للطي والأجهزة اللوحية */
 @media(min-width:660px){
   #view>.cols,.sky-in{max-width:900px}

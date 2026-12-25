@@ -123,6 +123,12 @@ export function nextPrayer(loc, s, now) {
   return null;
 }
 
+/** قناة تنبيه الصلاة: «adhan:المعرّف:0|1» إن اختير صوت، وإلا «prayer». الرقم الأخير: يُسمع في الوضع الصامت. */
+export function prayerChannel(s, k) {
+  const a = s.adhan || {}, v = k === 'fajr' && a.fajr !== 'same' ? a.fajr : a.voice;
+  return v && (a.list || []).some(x => x.id === v) ? `adhan:${v}:${a.loud ? 1 : 0}` : 'prayer';
+}
+
 /** أحداث التنبيه: كل سطر «وقت|قناة|عنوان|نص» مرتبة زمنيًا. */
 export function buildSchedule(loc, s, now, days, daily) {
   const ev = [], today = civil(now, loc.tz), clean = x => x.replace(/[|\n]/g, ' ');
@@ -133,7 +139,7 @@ export function buildSchedule(loc, s, now, days, daily) {
     for (const k of KEYS) {
       if (!s.notify || k === 'sunrise' || !t[k] || s.muted?.[k]) continue;
       const n = k === 'dhuhr' && fri ? 'الجمعة' : NAMES[k];
-      push(t[k], 'prayer', `حان وقت صلاة ${n}`, loc.name);
+      push(t[k], prayerChannel(s, k), `حان وقت صلاة ${n}`, loc.name);
       if (s.before) push(new Date(+t[k] - s.before * 60000), 'before', `صلاة ${n} بعد ${s.before} دقيقة`, loc.name);
     }
     if (s.dailyNotify && daily) {
