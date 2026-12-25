@@ -142,3 +142,19 @@ svg{display:block}
 .quote .t.quran{font-family:Mushaf;line-height:2.35;font-size:calc(var(--fs)*.94)}
 .quote footer{display:flex;align-items:center;justify-content:space-between;color:var(--soft);font-size:14px}
 .quote .icon{margin-inline-end:-10px}
+
+/* الشاشات العريضة: الشاشة الداخلية للهاتف القابل للطي والأجهزة اللوحية */
+@media(min-width:660px){
+  #view>.cols,.sky-in{max-width:900px}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .home .cols{max-width:900px;margin-inline:auto}
+  .page.cols{column-gap:36px;padding-inline:28px}
+  .page .dayinfo{border-top:0;margin-top:0;padding-top:6px}
+  .home .daily{border-top:0;border-inline-start:1px solid var(--line);margin:14px 0 24px;padding-bottom:0}
+  .home .quote .t{font-size:calc(var(--fs)*.88)}
+  .ask>div{flex-direction:column;align-items:stretch}
+}
+/* عرضي قصير: البوصلة تتسع في الشاشة */
+@media(min-width:660px) and (max-height:760px){
+  .dial{width:min(44vh,320px)}
+}
