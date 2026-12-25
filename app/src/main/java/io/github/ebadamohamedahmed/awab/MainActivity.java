@@ -3,6 +3,7 @@ package io.github.ebadamohamedahmed.awab;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.LocaleManager;
 import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
@@ -10,10 +11,12 @@ import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.LocaleList;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.HapticFeedbackConstants;
@@ -94,6 +97,7 @@ public final class MainActivity extends Activity {
     public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
         updateOrientation(c);
+        Alarms.createChannels(this); // أسماء القنوات بلغة التطبيق الجديدة
     }
 
     /** يؤخر أول رسم حتى تجهز الواجهة، فتبقى شاشة البداية بدل ومضة فارغة. بحد أقصى كي لا يعلق التطبيق. */
@@ -274,6 +278,23 @@ public final class MainActivity extends Activity {
                 if (pendingVoice != null) send("adhanAdded", pendingVoice);
                 pendingVoice = null;
             });
+        }
+
+        /** لغة الهاتف نفسه، لا اللغة المختارة للتطبيق. */
+        @JavascriptInterface
+        public String systemLanguage() {
+            LocaleList l = Build.VERSION.SDK_INT >= 33
+                    ? ((LocaleManager) getSystemService(LOCALE_SERVICE)).getSystemLocales()
+                    : Resources.getSystem().getConfiguration().getLocales();
+            return l.isEmpty() ? "ar" : l.get(0).getLanguage();
+        }
+
+        /** auto أو ar أو en. من أندرويد 13 تتبعها أيضًا نصوص الإشعارات التي يكتبها النظام مثل زر الإيقاف. */
+        @JavascriptInterface
+        public void setLanguage(String lang) {
+            if (Build.VERSION.SDK_INT < 33) return;
+            runOnUiThread(() -> ((LocaleManager) getSystemService(LOCALE_SERVICE)).setApplicationLocales(
+                    "auto".equals(lang) ? LocaleList.getEmptyLocaleList() : LocaleList.forLanguageTags(lang)));
         }
 
         @JavascriptInterface
