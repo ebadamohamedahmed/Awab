@@ -33,6 +33,8 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon testDebugUnitTest assembleDebug
+          # التسجيلات المضغوطة لا يمكن تشغيلها مباشرة من ملف APK
+          test "$(unzip -v app/build/outputs/apk/debug/app-debug.apk | grep -c 'Stored.*\.mp3$')" = 2
       - uses: actions/upload-artifact@v4
         if: always()
         with:

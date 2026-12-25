@@ -7,6 +7,7 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.content.res.AssetFileDescriptor;
 import android.graphics.drawable.Icon;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
@@ -41,6 +42,18 @@ public final class AdhanService extends Service {
         return voice != null && voice.matches("[0-9]{1,18}") ? new File(new File(c.getNoBackupFilesDir(), "adhan"), voice) : null;
     }
 
+    /** التسجيلات المرفقة بالتطبيق؛ مصادرها ورخصها في CREDITS.md. صفر إن لم يكن المعرّف منها. */
+    static int bundled(String voice) {
+        if ("madinah".equals(voice)) return R.raw.adhan_madinah;
+        if ("khalaf_fajr".equals(voice)) return R.raw.adhan_khalaf_fajr;
+        return 0;
+    }
+
+    private static boolean exists(Context c, String voice) {
+        File f = file(c, voice);
+        return bundled(voice) != 0 || f != null && f.isFile();
+    }
+
     /** يعيد false إن تعذّر الأذان أو كان الهاتف صامتًا، ليُعرض إشعار عادي بدلًا منه. */
     static boolean start(Context c, Schedule.Event e) {
         String[] p = e.channel.split(":");
@@ -49,8 +62,7 @@ public final class AdhanService extends Service {
     }
 
     static boolean start(Context c, String voice, String title, String text, long at, boolean preview) {
-        File f = file(c, voice);
-        if (f == null || !f.isFile()) return false;
+        if (!exists(c, voice)) return false;
         try {
             c.startForegroundService(new Intent(c, AdhanService.class).setAction(ACTION_PLAY)
                     .putExtra(X_VOICE, voice).putExtra(X_TITLE, title).putExtra(X_TEXT, text)
@@ -104,8 +116,7 @@ public final class AdhanService extends Service {
     }
 
     private boolean play(String voice) {
-        File f = file(this, voice);
-        if (f == null) return false;
+        if (!exists(this, voice)) return false;
         AudioAttributes attrs = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
         focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
                 .setAudioAttributes(attrs)
@@ -124,7 +135,10 @@ public final class AdhanService extends Service {
                 stopSelf();
                 return true;
             });
-            player.setDataSource(f.getPath());
+            if (bundled(voice) == 0) player.setDataSource(file(this, voice).getPath());
+            else try (AssetFileDescriptor d = getResources().openRawResourceFd(bundled(voice))) {
+                player.setDataSource(d);
+            }
             player.prepare();
             player.start();
             return true;

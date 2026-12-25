@@ -316,14 +316,17 @@ const tasSub = () => S.tas.goal ? L('من {0}', num(S.tas.goal)) : L('اضغط �
 let playing = null;
 function adhanSettings() {
   if (!A?.pickAdhan || !S.notify) return '';
-  const a = S.adhan, opts = a.list.map(v => [v.id, esc(v.name)]);
+  const a = S.adhan, own = a.list.map(v => [v.id, esc(v.name)]), all = T.VOICES.map(v => [v.id, L(v.name)]), any = T.VOICES.filter(v => !v.fajr).map(v => [v.id, L(v.name)]);
+  const play = (id, name) => `<button class="icon" data-play="${id}" aria-label="${L(playing === id ? 'إيقاف {0}' : 'استماع إلى {0}', name)}">${icon(playing === id ? 'stop' : 'play')}</button>`;
   return `<h2 class="sec">${L('صوت الأذان')}</h2><ul class="list">
-  ${a.list.map(v => `<li><div class="row"><span>${esc(v.name)}</span><button class="icon" data-play="${v.id}" aria-label="${L(playing === v.id ? 'إيقاف {0}' : 'استماع إلى {0}', esc(v.name))}">${icon(playing === v.id ? 'stop' : 'play')}</button><button class="icon" data-del="${v.id}" aria-label="${L('حذف {0}', esc(v.name))}">${icon('trash', 22)}</button></div></li>`).join('')}
-  <li class="add"><button class="btn quiet" data-a="addAdhan">${L('إضافة صوت من الهاتف')}</button>${a.list.length ? '' : `<p class="sub">${L('أضف ملف أذان بصوت المؤذن الذي تحبه، وسيُشغَّل كاملًا عند دخول وقت الصلاة.')}</p>`}</li>
-  ${a.list.length ? sel('adhan.voice', L('الصلوات'), [['', L('إشعار فقط')], ...opts], a.voice)
-    + sel('adhan.fajr', L('الفجر'), [['same', L('الصوت نفسه')], ['', L('إشعار فقط')], ...opts], a.fajr)
-    + sw('adhan.loud', L('يُسمع في الوضع الصامت'), L('وإلا يصل إشعار فقط حين يكون الهاتف صامتًا أو في وضع عدم الإزعاج'), a.loud) : ''}</ul>`;
+  ${sel('adhan.voice', L('الصلوات'), [['', L('إشعار فقط')], ...any, ...own], a.voice)}
+  ${sel('adhan.fajr', L('الفجر'), [['same', L('صوت الصلوات نفسه')], ['', L('إشعار فقط')], ...all, ...own], a.fajr)}
+  ${sw('adhan.loud', L('يُسمع في الوضع الصامت'), L('وإلا يصل إشعار فقط حين يكون الهاتف صامتًا أو في وضع عدم الإزعاج'), a.loud)}
+  ${all.map(([id, n]) => `<li><div class="row"><span>${n}</span>${play(id, n)}</div></li>`).join('')}
+  ${own.map(([id, n]) => `<li><div class="row"><span>${n}</span>${play(id, n)}<button class="icon" data-del="${id}" aria-label="${L('حذف {0}', n)}">${icon('trash', 22)}</button></div></li>`).join('')}
+  <li class="add"><button class="btn quiet" data-a="addAdhan">${L('إضافة صوت من الهاتف')}</button><p class="sub">${L('أضف ملف أذان بصوت المؤذن الذي تحبه، وسيُشغَّل كاملًا عند دخول وقت الصلاة.')}</p></li></ul>`;
 }
+const voiceName = id => { const v = T.VOICES.find(x => x.id === id); return v ? L(v.name) : S.adhan.list.find(x => x.id === id).name; };
 function deleteVoice(id) {
   const a = S.adhan;
   if (playing === id) A.stopAdhan();
@@ -425,7 +428,8 @@ function settingsView() {
   ${sel('fs', L('حجم خط الأذكار'), [[23, L('صغير')], [27, L('متوسط')], [32, L('كبير')], [38, L('كبير جدًا')]], S.fs)}
   ${sw('sat', L('عربسات 5A في شاشة القبلة'), '', S.sat)}
   ${sw('h24', L('توقيت 24 ساعة'), '', S.h24)}${sw('arabicDigits', L('أرقام عربية (١٢٣)'), '', S.arabicDigits)}</ul>
-  <h2 class="sec">${L('عن التطبيق')}</h2><p class="sub">${L('يعمل دون إنترنت، ولا يرسل موقعك إلى أي جهة. المواقيت محسوبة على الجهاز، فإن اختلفت عن أذان مسجدك فاعتمد المسجد واضبط الفرق بالدقائق أعلاه.')}</p></div>`;
+  <h2 class="sec">${L('عن التطبيق')}</h2><p class="sub">${L('يعمل دون إنترنت، ولا يرسل موقعك إلى أي جهة. المواقيت محسوبة على الجهاز، فإن اختلفت عن أذان مسجدك فاعتمد المسجد واضبط الفرق بالدقائق أعلاه.')}</p>
+  <h2 class="sec">${L('مصادر الأذان')}</h2>${T.VOICES.map(v => `<p class="sub cred">${L(v.name)}${comma()}${L('تسجيل {0}', `<bdi>${v.by}</bdi>`)}${comma()}<bdi>${v.license}</bdi><br><bdi>${v.url}</bdi><br><bdi>${v.terms}</bdi></p>`).join('')}</div>`;
   sheet.scrollTop = y;
 }
 let cityQ = '';
@@ -479,7 +483,7 @@ document.addEventListener('click', e => {
   if (d.goal) { S.tas.goal = +d.goal; S.tas.n = 0; save(); return tasbihView(); }
   if (d.tas) { S.tas.i = +d.tas; S.tas.n = 0; save(); tasbihView(); view.scrollTop = 0; return; }
   if (d.city) { setLoc(T.CITIES.find(c => c.id === d.city)); return closeSheet(); }
-  if (d.play) return playing === d.play ? A.stopAdhan() : A.playAdhan(d.play, S.adhan.list.find(v => v.id === d.play).name);
+  if (d.play) return playing === d.play ? A.stopAdhan() : A.playAdhan(d.play, voiceName(d.play));
   if (d.del) {
     if (d.sure) return deleteVoice(d.del);
     d.sure = '1'; b.classList.add('sure'); toast(L('اضغط مرة أخرى للحذف'));
@@ -501,7 +505,11 @@ document.addEventListener('click', e => {
 sheet.addEventListener('change', e => {
   const k = e.target.dataset.sel; if (!k) return;
   const v = e.target.value;
-  if (k.startsWith('adhan.')) { S.adhan[k.slice(6)] = v; return changed(); }
+  if (k.startsWith('adhan.')) {
+    // أول اختيار لصوت مرفق: الفجر بأذانه الخاص بدل الأذان المعتاد
+    if (k === 'adhan.voice' && !S.adhan.voice && S.adhan.fajr === 'same' && T.VOICES.some(x => x.id === v)) S.adhan.fajr = 'khalaf_fajr';
+    S.adhan[k.slice(6)] = v; changed(); return settingsView();
+  }
   if (k === 'suhoor' && +v) { e.target.value = S.suhoor; return enableNotify(settingsView, k, +v); }
   S[k] = k === 'hanafi' ? !!v : ['before', 'fs', 'dailyHour', 'imsak', 'suhoor'].includes(k) ? +v : v;
   if (k === 'lang') { A?.setLanguage?.(v); applyLang(); settingsView(); }

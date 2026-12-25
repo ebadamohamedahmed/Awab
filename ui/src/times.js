@@ -155,10 +155,16 @@ export function nextPrayer(loc, s, now) {
   return null;
 }
 
+/** التسجيلات المرفقة بالتطبيق (AdhanService.bundled). صوت الفجر فيه «الصلاة خير من النوم»، فلا يُعرض لغيره. */
+export const VOICES = [
+  { id: 'madinah', name: 'المسجد النبوي', by: 'ejaz215', license: 'CC BY 3.0', url: 'commons.wikimedia.org/wiki/File:33937_ejaz215_call-to-prayer-from-the-prophet-s-mo.ogg', terms: 'creativecommons.org/licenses/by/3.0' },
+  { id: 'khalaf_fajr', name: 'أذان الفجر، أحمد خلف', fajr: true, by: 'Ahmed Khalaf', license: 'CC BY 4.0', url: 'github.com/nandxorandor/Athan', terms: 'creativecommons.org/licenses/by/4.0' },
+];
+
 /** قناة تنبيه الصلاة: «adhan:المعرّف:0|1» إن اختير صوت، وإلا «prayer». الرقم الأخير: يُسمع في الوضع الصامت. */
 export function prayerChannel(s, k) {
   const a = s.adhan || {}, v = k === 'fajr' && a.fajr !== 'same' ? a.fajr : a.voice;
-  return v && (a.list || []).some(x => x.id === v) ? `adhan:${v}:${a.loud ? 1 : 0}` : 'prayer';
+  return v && [...VOICES, ...(a.list || [])].some(x => x.id === v) ? `adhan:${v}:${a.loud ? 1 : 0}` : 'prayer';
 }
 
 /** أحداث التنبيه: كل سطر «وقت|قناة|عنوان|نص» مرتبة زمنيًا. */

@@ -86,6 +86,24 @@ public class DeviceFlowTest {
         assertEquals(now + 3600000, alarmAt()); // عاد إلى موعد الصلاة
     }
 
+    @Test public void bundledAdhanStartsAndUnknownVoiceFallsBackToANotification() throws Exception {
+        for (String voice : new String[] {"madinah", "khalaf_fajr"}) {
+            try (android.content.res.AssetFileDescriptor d = c.getResources().openRawResourceFd(AdhanService.bundled(voice))) {
+                assertTrue(d.getLength() > 1000000);
+            }
+            Alarms.test(c, "adhan:" + voice + ":1", "العصر", "عجمان", 100);
+            Thread.sleep(200);
+            Alarms.fire(c);
+            android.content.Intent i = shadowOf((android.app.Application) c).getNextStartedService();
+            assertEquals(voice, i.getStringExtra("voice"));
+        }
+        Alarms.test(c, "adhan:../x:1", "العصر", "عجمان", 100);
+        Thread.sleep(200);
+        Alarms.fire(c);
+        assertNull(shadowOf((android.app.Application) c).getNextStartedService());
+        assertEquals("prayer", shadowOf((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).getNotification(Alarms.ID_PRAYER).getChannelId());
+    }
+
     @Test public void cancelledTestAndSuhoorChannel() throws Exception {
         long now = System.currentTimeMillis();
         Alarms.save(c, (now + 500) + "|suhoor|السحور|بقي 60 دقيقة");
