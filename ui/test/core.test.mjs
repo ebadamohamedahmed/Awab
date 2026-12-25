@@ -98,3 +98,16 @@ test('قناة الأذان: صوت لكل الصلوات، وصوت مستقل 
   const l = T.buildSchedule(T.CITIES[0], { ...S, notify: true, adhan: { list, voice: '1', fajr: '2' } }, new Date('2026-12-25T00:00:00Z'), 3).split('\n').map(x => x.split('|'));
   assert.ok(l.every(x => x.length === 4 && x[1] === (x[2].includes('الفجر') ? 'adhan:2:0' : 'adhan:1:0')));
 });
+test('زوايا عربسات 5A: تطابق المعادلة الكروية، والقمر جنوبًا تمامًا على خط طوله', () => {
+  const r = Math.PI / 180, sph = (lat, lon, s) => { // معادلة مستقلة للمقارنة
+    const c = Math.cos(lat * r) * Math.cos((lon - s) * r); return { az: 180 + Math.atan(Math.tan((lon - s) * r) / Math.sin(lat * r)) / r, el: Math.atan((c - 6378.137 / 42164.17) / Math.sqrt(1 - c * c)) / r };
+  };
+  for (const n of ['عجمان', 'أبوظبي', 'القاهرة', 'لندن', 'كراتشي']) {
+    const c = T.CITIES.find(x => x.name === n), a = T.lookAngles(c.lat, c.lon, 30.5), b = sph(c.lat, c.lon, 30.5);
+    assert.ok(Math.abs(a.az - b.az) < 0.25 && Math.abs(a.el - b.el) < 0.25, `${n} ${JSON.stringify([a, b])}`);
+  }
+  const s = T.lookAngles(30, 30.5, 30.5); assert.ok(Math.abs(s.az - 180) < 1e-6 && Math.abs(s.skew) < 1e-9);
+  assert.ok(T.lookAngles(25.4, 55.4, 30.5).skew > 0 && T.lookAngles(33, 10, 30.5).skew < 0); // القمر غربًا: مع عقارب الساعة
+  assert.ok(T.lookAngles(40.7, -74, 30.5).el < 0); assert.ok(T.lookAngles(-6.2, 106.8, 30.5).az > 270);
+  assert.equal(T.windName(258), 'غرب'); assert.equal(T.windName(227), 'جنوب غرب'); assert.equal(T.windName(359), 'شمال');
+});
