@@ -7,7 +7,9 @@ import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -44,8 +46,9 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        updateOrientation(getResources().getConfiguration());
         Alarms.createChannels(this);
-        compass = new Compass(this, (deg, acc) -> send("heading", String.format(Locale.US, "[%.1f,%d]", deg, acc)));
+        compass = new Compass(this, this::displayRotation, (deg, acc) -> send("heading", String.format(Locale.US, "[%.1f,%d]", deg, acc)));
         locator = new Locator(this);
         pendingOpen = getIntent().getStringExtra(Alarms.EXTRA_OPEN);
 
@@ -67,6 +70,24 @@ public final class MainActivity extends Activity {
         holdSplash();
         edgeToEdge();
         web.loadUrl(PAGE);
+    }
+
+    @SuppressWarnings("deprecation")
+    private int displayRotation() {
+        return getWindowManager().getDefaultDisplay().getRotation();
+    }
+
+    /** الهاتف العادي والشاشة الخارجية للهاتف القابل للطي: طولي فقط. الشاشات الكبيرة: تدور بحرية. */
+    private void updateOrientation(Configuration c) {
+        setRequestedOrientation(c.smallestScreenWidthDp >= 600
+                ? ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        updateOrientation(c);
     }
 
     /** يؤخر أول رسم حتى تجهز الواجهة، فتبقى شاشة البداية بدل ومضة فارغة. بحد أقصى كي لا يعلق التطبيق. */

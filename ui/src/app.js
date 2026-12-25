@@ -113,7 +113,7 @@ function skyColors(alt) {
 /** مسار الشمس الحقيقي ليوم المدينة؛ الوقت يسير من اليمين إلى اليسار. */
 function arc(times, at, nextKey) {
   const { lat, lon, tz } = S.loc, c = T.civil(at, tz), sec = c.h * 3600 + c.min * 60 + c.s, start = +at - sec * 1000;
-  const W = Math.min(innerWidth, 560), HZ = 94, x = t => W - (t - start) / 864e5 * W, y = a => HZ - Math.sin(a * Math.PI / 180) * 72;
+  const W = Math.min(innerWidth, 900), HZ = 94, x = t => W - (t - start) / 864e5 * W, y = a => HZ - Math.sin(a * Math.PI / 180) * 72;
   let d = '';
   for (let i = 0; i <= 96; i++) { const t = start + i * 9e5; d += `${i ? 'L' : 'M'}${x(t).toFixed(1)} ${y(T.sunAltitude(new Date(t), lat, lon)).toFixed(1)}`; }
   const dots = T.KEYS.filter(k => k !== 'sunrise' && times[k]).map(k => {
@@ -138,13 +138,13 @@ function prayerView() {
     <p class="dates">${H.WEEKDAYS[T.weekday(c)]} ${hText(hij)}، ${gText(c)}${ev ? `<br><b>${ev}</b>` : ''}</p>
     ${arc(times, n, nextIsToday ? next.key : '')}
   </div></section>
-  ${A && !S.notify ? `<div class="ask"><div><p>التنبيهات متوقفة. فعّلها ليصلك إشعار عند دخول كل صلاة.</p><button class="btn" data-a="notify">تفعيل</button></div></div>` : ''}
+  <div class="cols"><div>${A && !S.notify ? `<div class="ask"><div><p>التنبيهات متوقفة. فعّلها ليصلك إشعار عند دخول كل صلاة.</p><button class="btn" data-a="notify">تفعيل</button></div></div>` : ''}
   <ul class="rows">${T.KEYS.map(k => {
     const past = times[k] && times[k] < n, isNext = nextIsToday && next.key === k, on = S.notify && !S.muted[k];
     return `<li class="${isNext ? 'now' : past ? 'past' : ''}"><span class="n">${label(k)}</span><span class="t num">${clock(times[k], S.loc.tz)}</span>${k === 'sunrise' ? '<span class="icon"></span>' : `<button class="icon" data-bell="${k}" aria-pressed="${on}" aria-label="تنبيه ${label(k)}">${icon(on ? 'bell' : 'bellOff', 22)}</button>`}</li>`;
   }).join('')}</ul>
-  <p class="source">${esc(T.methodLabel(S.loc, S))}</p>
-  <section class="daily" id="daily"><h2>ذكر اليوم</h2>${quote(daily(c).zekr, 'zekr')}<h2>حديث اليوم</h2>${quote(daily(c).hadith, 'hadith')}</section></div>`;
+  <p class="source">${esc(T.methodLabel(S.loc, S))}</p></div>
+  <section class="daily" id="daily"><h2>ذكر اليوم</h2>${quote(daily(c).zekr, 'zekr')}<h2>حديث اليوم</h2>${quote(daily(c).hadith, 'hadith')}</section></div></div>`;
   const el = $('.count'), minute = c.min;
   const tick = () => {
     const t = now();
@@ -179,15 +179,15 @@ function calendarView() {
   const up = [];
   for (let i = 0; up.length < 6 && i < 400; i++) { const c = T.addDays(t, i), h = H.toHijri(c, S.hijri), e = h && H.eventOn(h); if (e && !up.some(u => u.e === e)) up.push({ e, c, h, i }); }
   const inDays = i => i === 0 ? 'اليوم' : i === 1 ? 'غدًا' : i === 2 ? 'بعد يومين' : `بعد ${num(i)} ${i % 100 >= 3 && i % 100 <= 10 ? 'أيام' : 'يومًا'}`;
-  view.innerHTML = `<div class="page">
+  view.innerHTML = `<div class="page cols"><div>
   <div class="mhead"><div><h1>${H.HMONTHS[cal.m - 1]} ${num(cal.y)}</h1><p class="sub">${g1 === g2 ? g1 : `${g1} – ${g2}`} ${num(last.y)}</p></div>
   <button class="icon" data-mon="-1" aria-label="الشهر السابق">${icon('back')}</button><button class="icon" data-mon="1" aria-label="الشهر التالي">${icon('fwd')}</button></div>
-  <div class="grid">${cells}</div>
+  <div class="grid">${cells}</div></div><div>
   <div class="dayinfo"><h2>${H.WEEKDAYS[T.weekday(g)]} ${hText(sel)}</h2><p class="sub">${gText(g)}${notes ? `، ${notes}` : ''}</p>
   <div class="mini">${T.KEYS.map(k => `<div><span>${T.NAMES[k]}</span><b class="num">${clock(times[k], S.loc.tz).replace(/ [صم]$/, '')}</b></div>`).join('')}</div></div>
   <h2 class="sec">المناسبات القادمة</h2>
   <ul class="list">${up.map(u => `<li><button class="row" data-jump="${u.h.y}-${u.h.m}-${u.h.d}"><span>${u.e}<small>${hText(u.h)}، ${gText(u.c)}</small></span><span class="sub">${inDays(u.i)}</span></button></li>`).join('')}</ul>
-  <p class="sub">التواريخ حسب تقويم أم القرى، وقد يختلف الإعلان الرسمي يومًا حسب رؤية الهلال. يمكنك ضبط الفرق من الإعدادات.</p></div>`;
+  <p class="sub">التواريخ حسب تقويم أم القرى، وقد يختلف الإعلان الرسمي يومًا حسب رؤية الهلال. يمكنك ضبط الفرق من الإعدادات.</p></div></div>`;
 }
 
 /* ---------- القبلة ---------- */
