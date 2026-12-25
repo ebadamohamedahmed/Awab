@@ -151,6 +151,7 @@ svg{display:block}
 .quote .icon{margin-inline-end:-10px}
 
 /* الأذان */
+.cred{margin-top:10px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 .list .add{padding:12px 0}.list .add .btn{width:100%}.list .add .sub{margin-top:10px}
 .list .icon{flex:none;color:var(--tide)}.list .icon.sure{color:var(--ground);background:var(--alert);border-radius:10px}
 

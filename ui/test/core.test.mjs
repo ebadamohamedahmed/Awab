@@ -95,6 +95,7 @@ test('قناة الأذان: صوت لكل الصلوات، وصوت مستقل 
   assert.equal(c({ list, voice: '1', fajr: 'same' }, 'fajr'), 'adhan:1:0'); assert.equal(c({ list, voice: '1', fajr: '2', loud: true }, 'fajr'), 'adhan:2:1');
   assert.equal(c({ list, voice: '1', fajr: '' }, 'fajr'), 'prayer'); assert.equal(c({ list, voice: '1', fajr: '2' }, 'asr'), 'adhan:1:0');
   assert.equal(c({ list, voice: '9', fajr: 'same' }, 'asr'), 'prayer');
+  assert.equal(c({ voice: 'madinah', fajr: 'khalaf_fajr' }, 'asr'), 'adhan:madinah:0'); assert.equal(c({ voice: 'madinah', fajr: 'khalaf_fajr' }, 'fajr'), 'adhan:khalaf_fajr:0');
   const l = T.buildSchedule(T.CITIES[0], { ...S, notify: true, adhan: { list, voice: '1', fajr: '2' } }, new Date('2026-12-25T00:00:00Z'), 3).split('\n').map(x => x.split('|'));
   assert.ok(l.every(x => x.length === 4 && x[1] === (x[2].includes('الفجر') ? 'adhan:2:0' : 'adhan:1:0')));
 });
