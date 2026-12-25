@@ -9,7 +9,7 @@ import * as H from './hijri.js';
 const A = window.Android || null;
 const DEFAULTS = {
   loc: T.CITIES[0], method: 'auto', hanafi: false, offsets: {}, hijri: 0, h24: false, arabicDigits: false, theme: 'auto', fs: 27,
-  notify: false, muted: {}, before: 0, azkarNotify: false, dailyNotify: false, dailyHour: 9, tas: { i: 0, n: 0, goal: 33, total: 0 },
+  notify: false, muted: {}, before: 0, azkarNotify: false, dailyNotify: false, dailyHour: 9, adhan: { list: [], voice: '', fajr: 'same', loud: false }, tas: { i: 0, n: 0, goal: 33, total: 0 },
 };
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
@@ -44,6 +44,7 @@ const ICON = {
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4"/>',
   bellOff: '<path d="M6 16V11a6 6 0 0 1 9-5.200M18 11v5l1.500 2H8M10 21h4M4 4l16 16"/>',
   share: '<circle cx="18" cy="5" r="2.500"/><circle cx="6" cy="12" r="2.500"/><circle cx="18" cy="19" r="2.500"/><path d="M8.200 10.800l7.600-4.500M8.200 13.200l7.600 4.500"/>',
+  play: '<path d="M8 5.500v13l10.500-6.500z"/>', stop: '<rect x="6.500" y="6.500" width="11" height="11" rx="1.500"/>', trash: '<path d="M5 7h14M10 7V4.500h4V7M7 7l1 12.500h8L17 7M10.500 10.500v5.500M13.500 10.500v5.500"/>',
   back: '<path d="M9 5l7 7-7 7"/>', fwd: '<path d="M15 5l-7 7 7 7"/>', down: '<path d="M6 9l6 6 6-6"/>', undo: '<path d="M4 5v5h5M4.500 10a8 8 0 1 1-.5 4"/>',
 };
 const icon = (n, s) => I(ICON[n], s);
@@ -276,6 +277,28 @@ function tasbihView() {
 }
 const tasSub = () => S.tas.goal ? `من ${num(S.tas.goal)}` : 'اضغط للعدّ';
 
+/* ---------- الأذان ---------- */
+let playing = null;
+function adhanSettings() {
+  if (!A?.pickAdhan || !S.notify) return '';
+  const a = S.adhan, opts = a.list.map(v => [v.id, esc(v.name)]);
+  return `<h2 class="sec">صوت الأذان</h2><ul class="list">
+  ${a.list.map(v => `<li><div class="row"><span>${esc(v.name)}</span><button class="icon" data-play="${v.id}" aria-label="${playing === v.id ? 'إيقاف' : 'استماع إلى'} ${esc(v.name)}">${icon(playing === v.id ? 'stop' : 'play')}</button><button class="icon" data-del="${v.id}" aria-label="حذف ${esc(v.name)}">${icon('trash', 22)}</button></div></li>`).join('')}
+  <li class="add"><button class="btn quiet" data-a="addAdhan">إضافة صوت من الهاتف</button>${a.list.length ? '' : '<p class="sub">أضف ملف أذان بصوت المؤذن الذي تحبه، وسيُشغَّل كاملًا عند دخول وقت الصلاة.</p>'}</li>
+  ${a.list.length ? sel('adhan.voice', 'الصلوات', [['', 'إشعار فقط'], ...opts], a.voice)
+    + sel('adhan.fajr', 'الفجر', [['same', 'الصوت نفسه'], ['', 'إشعار فقط'], ...opts], a.fajr)
+    + sw('adhan.loud', 'يُسمع في الوضع الصامت', 'وإلا يصل إشعار فقط حين يكون الهاتف صامتًا أو في وضع عدم الإزعاج', a.loud) : ''}</ul>`;
+}
+function deleteVoice(id) {
+  const a = S.adhan;
+  if (playing === id) A.stopAdhan();
+  A.deleteAdhan(id);
+  a.list = a.list.filter(v => v.id !== id);
+  if (a.voice === id) a.voice = '';
+  if (a.fajr === id) a.fajr = 'same';
+  changed(); settingsView();
+}
+
 /* ---------- الإعدادات ---------- */
 const sw = (k, label, hint, on) => `<li><button class="row" role="switch" aria-checked="${!!on}" data-sw="${k}"><span>${label}${hint ? `<small>${hint}</small>` : ''}</span><span class="sw"></span></button></li>`;
 const sel = (k, label, opts, v) => `<li><label class="row"><span>${label}</span><select data-sel="${k}">${opts.map(([a, b]) => `<option value="${a}" ${String(a) === String(v) ? 'selected' : ''}>${b}</option>`).join('')}</select></label></li>`;
@@ -286,10 +309,11 @@ function settingsView() {
   <h2 class="sec">التنبيهات</h2><ul class="list">
   ${sw('notify', 'تنبيه أوقات الصلاة', '', S.notify)}
   ${S.notify ? sel('before', 'تذكير قبل الصلاة', [[0, 'بلا'], [5, '5 دقائق'], [10, '10 دقائق'], [15, '15 دقيقة'], [30, '30 دقيقة']], S.before)
-    + (A ? `<li><button class="row" data-a="sound"><span>صوت التنبيه<small>اختر صوت الأذان من ملفات هاتفك</small></span>${icon('fwd', 20)}</button></li>` : '') : ''}
+    + (A ? `<li><button class="row" data-a="sound"><span>نغمة الإشعار<small>تُسمع عند اختيار «إشعار فقط»</small></span>${icon('fwd', 20)}</button></li>` : '') : ''}
   ${sw('azkarNotify', 'تذكير بأذكار الصباح والمساء', '', S.azkarNotify)}
   ${sw('dailyNotify', 'ذكر اليوم وحديثه', '', S.dailyNotify)}
   ${S.dailyNotify ? sel('dailyHour', 'وقت الذكر والحديث', [6, 7, 8, 9, 10, 12, 16, 18, 20, 21, 22].map(h => [h, h === 12 ? '12 ظهرًا' : h < 12 ? `${h} صباحًا` : `${h - 12} مساءً`]), S.dailyHour) : ''}</ul>
+  ${adhanSettings()}
   <h2 class="sec">المواقيت</h2><ul class="list">
   <li><button class="row" data-a="city"><span>المدينة<small>${esc(S.loc.name)}</small></span>${icon('fwd', 20)}</button></li>
   ${sel('method', 'طريقة الحساب', T.METHODS, S.method)}
@@ -325,6 +349,7 @@ function gps() {
 /* ---------- الأحداث ---------- */
 const ACT = {
   city: () => openSheet(cityView), settings: () => openSheet(settingsView), close: closeSheet, back: () => back(),
+  addAdhan: () => A.pickAdhan(),
   notify: () => enableNotify(() => { toast('فُعّلت التنبيهات'); go('prayer'); }), gps, sound: () => A?.openChannelSettings(),
   reset: () => { const p = progress(); delete p.c[sub]; store.set('azkar', p); mem = p; azkarView(); },
   tzero: () => { S.tas.n = 0; save(); tasbihView(); },
@@ -349,6 +374,14 @@ document.addEventListener('click', e => {
   if (d.goal) { S.tas.goal = +d.goal; S.tas.n = 0; save(); return tasbihView(); }
   if (d.tas) { S.tas.i = +d.tas; S.tas.n = 0; save(); tasbihView(); view.scrollTop = 0; return; }
   if (d.city) { setLoc(T.CITIES.find(c => c.id === d.city)); return closeSheet(); }
+  if (d.play) return playing === d.play ? A.stopAdhan() : A.playAdhan(d.play, S.adhan.list.find(v => v.id === d.play).name);
+  if (d.del) {
+    if (d.sure) return deleteVoice(d.del);
+    d.sure = '1'; b.classList.add('sure'); toast('اضغط مرة أخرى للحذف');
+    setTimeout(() => { delete d.sure; b.classList.remove('sure'); }, 2800);
+    return;
+  }
+  if (d.sw === 'adhan.loud') { S.adhan.loud = !S.adhan.loud; changed(); return settingsView(); }
   if (d.sw) {
     if (/otify$/.test(d.sw) && !S[d.sw]) return enableNotify(settingsView, d.sw);
     S[d.sw] = !S[d.sw]; changed(); return settingsView();
@@ -363,6 +396,7 @@ document.addEventListener('click', e => {
 sheet.addEventListener('change', e => {
   const k = e.target.dataset.sel; if (!k) return;
   const v = e.target.value;
+  if (k.startsWith('adhan.')) { S.adhan[k.slice(6)] = v; return changed(); }
   S[k] = k === 'hanafi' ? !!v : k === 'before' || k === 'fs' || k === 'dailyHour' ? +v : v;
   applyTheme(); changed();
 });
@@ -378,7 +412,13 @@ function onNative(type, v) {
   else if (type === 'notifications') {
     const f = pendingNotify; pendingNotify = null;
     if (v) { S[f?.key || 'notify'] = true; changed(); f?.then?.(); } else toast('الإشعارات محظورة. اسمح بها من إعدادات الهاتف لهذا التطبيق.');
-  } else if (type === 'insets') { document.documentElement.style.setProperty('--top', v[0] + 'px'); document.documentElement.style.setProperty('--bottom', v[1] + 'px'); }
+  } else if (type === 'adhanAdded') {
+    S.adhan.list.push({ id: v.id, name: v.name });
+    if (!S.adhan.voice) S.adhan.voice = v.id;
+    changed(); if (sheetRender === settingsView) settingsView(); toast(`أُضيف: ${v.name}`);
+  } else if (type === 'adhanError') toast({ size: 'الملف أكبر من 30 ميغابايت. اختر ملفًا أصغر.', format: 'تعذّرت قراءة الملف. اختر ملفًا صوتيًا مثل MP3.', picker: 'لا يوجد في الهاتف تطبيق لاختيار الملفات.', missing: 'ملف الصوت غير موجود. احذفه وأضفه من جديد.' }[v]);
+  else if (type === 'adhanPlaying') { playing = v; if (sheetRender === settingsView) settingsView(); }
+  else if (type === 'insets') { document.documentElement.style.setProperty('--top', v[0] + 'px'); document.documentElement.style.setProperty('--bottom', v[1] + 'px'); }
   else if (type === 'resume') { if (A && !A.notificationsAllowed()) { S.notify = S.azkarNotify = S.dailyNotify = false; save(); } if (sheet.hidden && !sub) go(tab); reschedule(); }
   else if (type === 'open') { if (v === 'daily') { sheet.hidden = true; go('prayer'); view.scrollTop = $('#daily').offsetTop - 12; } else if (v === 'azkar') { const c = T.civil(now(), S.loc.tz); if (!sheet.hidden) sheet.hidden = true; go('azkar', c.h < 12 ? 'morning' : 'evening'); } }
 }

@@ -11,6 +11,7 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -26,12 +27,16 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.IOException;
 import java.util.Locale;
 
 /** غلاف خفيف: الواجهة في assets/index.html، وهذا الصف يصلها بالمنبّهات والبوصلة والموقع. */
 public final class MainActivity extends Activity {
     private static final String PAGE = "file:///android_asset/index.html";
-    private static final int REQ_LOCATION = 1, REQ_NOTIFICATIONS = 2;
+    private static final int REQ_LOCATION = 1, REQ_NOTIFICATIONS = 2, REQ_VOICE = 3;
     private static final long SPLASH_MAX_MS = 3000;
 
     private WebView web;
@@ -40,7 +45,7 @@ public final class MainActivity extends Activity {
     private boolean pageReady, compassWanted, resumed;
     private double compassLat, compassLon;
     private float insetTop, insetBottom;
-    private String pendingOpen;
+    private String pendingOpen, pendingVoice;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -50,6 +55,7 @@ public final class MainActivity extends Activity {
         Alarms.createChannels(this);
         compass = new Compass(this, this::displayRotation, (deg, acc) -> send("heading", String.format(Locale.US, "[%.1f,%d]", deg, acc)));
         locator = new Locator(this);
+        AdhanService.listener = voice -> send("adhanPlaying", voice == null ? "null" : JSONObject.quote(voice));
         pendingOpen = getIntent().getStringExtra(Alarms.EXTRA_OPEN);
 
         web = new WebView(this);
@@ -191,6 +197,27 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != REQ_VOICE || result != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        Context app = getApplicationContext();
+        new Thread(() -> {
+            try {
+                VoiceImporter.Voice v = VoiceImporter.copy(app, uri);
+                String json = String.format(Locale.US, "{\"id\":%s,\"name\":%s,\"ms\":%d}", JSONObject.quote(v.id), JSONObject.quote(v.name), v.millis);
+                runOnUiThread(() -> {
+                    // قد يعيد النظام إنشاء الشاشة أثناء اختيار الملف، فننتظر جاهزية الواجهة
+                    if (pageReady) send("adhanAdded", json);
+                    else pendingVoice = json;
+                });
+            } catch (IOException e) {
+                send("adhanError", "size".equals(e.getMessage()) ? "\"size\"" : "\"format\"");
+            }
+        }).start();
+    }
+
+    @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
@@ -216,6 +243,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        AdhanService.listener = null;
         locator.stop();
         web.destroy();
         web = null;
@@ -243,6 +271,8 @@ public final class MainActivity extends Activity {
                 sendInsets();
                 open(pendingOpen);
                 pendingOpen = null;
+                if (pendingVoice != null) send("adhanAdded", pendingVoice);
+                pendingVoice = null;
             });
         }
 
@@ -276,6 +306,35 @@ public final class MainActivity extends Activity {
                     startActivity(new Intent(Settings.ACTION_SETTINGS));
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void pickAdhan() {
+            runOnUiThread(() -> {
+                try {
+                    startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*"), REQ_VOICE);
+                } catch (ActivityNotFoundException e) {
+                    send("adhanError", "\"picker\"");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void playAdhan(String voice, String name) {
+            runOnUiThread(() -> {
+                if (!AdhanService.start(MainActivity.this, voice, getString(R.string.adhan_preview), name, System.currentTimeMillis(), true)) send("adhanError", "\"missing\"");
+            });
+        }
+
+        @JavascriptInterface
+        public void stopAdhan() {
+            runOnUiThread(() -> AdhanService.stop(MainActivity.this));
+        }
+
+        @JavascriptInterface
+        public void deleteAdhan(String voice) {
+            File f = AdhanService.file(getApplicationContext(), voice);
+            if (f != null) f.delete();
         }
 
         @JavascriptInterface
