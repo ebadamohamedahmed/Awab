@@ -114,12 +114,13 @@ public class DeviceFlowTest {
 
     @Test public void widgetPictures() throws Exception {
         long start = System.currentTimeMillis() - 1000 * 60000L;
-        shot("ar-wide", WidgetProvider.build(c, WidgetData.parse(arabic(start)), System.currentTimeMillis(), true), 320, 130);
-        shot("en-wide", WidgetProvider.build(c, WidgetData.parse(english(start)), System.currentTimeMillis(), true), 320, 130);
-        shot("en-narrow", WidgetProvider.build(c, WidgetData.parse(english(start)), System.currentTimeMillis(), true), 250, 110);
-        shot("ar-small", WidgetProvider.build(c, WidgetData.parse(arabic(start)), System.currentTimeMillis(), false), 150, 80);
-        shot("en-small", WidgetProvider.build(c, WidgetData.parse(english(start)), System.currentTimeMillis(), false), 150, 80);
-        shot("empty", WidgetProvider.build(c, WidgetData.parse(""), System.currentTimeMillis(), true), 320, 130);
+        shot("ar-wide", WidgetProvider.build(c, WidgetData.parse(arabic(start)), System.currentTimeMillis(), WidgetProvider.WIDE), 320, 130);
+        shot("en-wide", WidgetProvider.build(c, WidgetData.parse(english(start)), System.currentTimeMillis(), WidgetProvider.WIDE), 320, 130);
+        shot("en-narrow", WidgetProvider.build(c, WidgetData.parse(english(start)), System.currentTimeMillis(), WidgetProvider.WIDE), 276, 124);
+        shot("en-tiny", WidgetProvider.build(c, WidgetData.parse(english(start)), System.currentTimeMillis(), WidgetProvider.TINY), 110, 56);
+        shot("ar-small", WidgetProvider.build(c, WidgetData.parse(arabic(start)), System.currentTimeMillis(), WidgetProvider.SMALL), 130, 80);
+        shot("en-small", WidgetProvider.build(c, WidgetData.parse(english(start)), System.currentTimeMillis(), WidgetProvider.SMALL), 130, 80);
+        shot("empty", WidgetProvider.build(c, WidgetData.parse(""), System.currentTimeMillis(), WidgetProvider.WIDE), 320, 130);
         FrameLayout p = new FrameLayout(c);
         View.inflate(c, R.layout.widget_preview, p);
         draw("preview", p, 320, 130);

@@ -18,7 +18,9 @@ import java.util.Map;
 
 /** ويدجت الشاشة الرئيسية: الصلاة القادمة بعدّ تنازلي، ومعها مواقيت اليوم إن اتسع المكان. */
 public final class WidgetProvider extends AppWidgetProvider {
-    private static final int WIDE_DP = 240, TALL_DP = 100;
+    /** سطر واحد (الاسم والعدّ)، أو معهما الوقت والمدينة، أو مواقيت اليوم كلها. */
+    static final int TINY = 0, SMALL = 1, WIDE = 2;
+    private static final int WIDE_DP = 276, TALL_DP = 124, SMALL_DP = 80;
     private static final int[] CELLS = {R.id.c0, R.id.c1, R.id.c2, R.id.c3, R.id.c4, R.id.c5};
     private static final int[] NAMES = {R.id.n0, R.id.n1, R.id.n2, R.id.n3, R.id.n4, R.id.n5};
     private static final int[] TIMES = {R.id.t0, R.id.t1, R.id.t2, R.id.t3, R.id.t4, R.id.t5};
@@ -44,16 +46,17 @@ public final class WidgetProvider extends AppWidgetProvider {
         if (Build.VERSION.SDK_INT >= 31) {
             // يختار النظام الأنسب عند كل تغيير للحجم، ومنه الانتقال بين شاشتي الهاتف القابل للطي
             Map<SizeF, RemoteViews> m = new HashMap<>();
-            m.put(new SizeF(100, 40), build(c, data, now, false));
-            m.put(new SizeF(WIDE_DP, TALL_DP), build(c, data, now, true));
+            m.put(new SizeF(100, 40), build(c, data, now, TINY));
+            m.put(new SizeF(100, SMALL_DP), build(c, data, now, SMALL));
+            m.put(new SizeF(WIDE_DP, TALL_DP), build(c, data, now, WIDE));
             return new RemoteViews(m);
         }
-        boolean wide = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, WIDE_DP) >= WIDE_DP
-                && options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, TALL_DP) >= TALL_DP;
-        return build(c, data, now, wide);
+        int w = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, WIDE_DP), h = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, TALL_DP);
+        return build(c, data, now, w >= WIDE_DP && h >= TALL_DP ? WIDE : h >= SMALL_DP ? SMALL : TINY);
     }
 
-    static RemoteViews build(Context c, WidgetData data, long now, boolean wide) {
+    static RemoteViews build(Context c, WidgetData data, long now, int size) {
+        boolean wide = size == WIDE;
         WidgetData.Day day = data.today(now);
         WidgetData.Cell next = data.next(now);
         PendingIntent open = PendingIntent.getActivity(c, 13, new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -73,6 +76,7 @@ public final class WidgetProvider extends AppWidgetProvider {
         v.setTextViewText(R.id.city, data.city);
         if (!wide) {
             v.setTextViewText(R.id.time, next.fullTime);
+            v.setViewVisibility(R.id.foot, size == TINY ? View.GONE : View.VISIBLE);
             return v;
         }
         v.setTextViewText(R.id.date, day.date);
