@@ -49,6 +49,23 @@ export function qibla(lat, lon) {
   return (deg(Math.atan2(Math.sin(d), Math.cos(rad(lat)) * Math.tan(rad(KAABA.lat)) - Math.sin(rad(lat)) * Math.cos(d))) + 360) % 360;
 }
 
+export const ARABSAT_5A = { name: 'عربسات 5A', lon: 30.5 };
+/** زوايا توجيه طبق نحو قمر ثابت على خط طول معيّن: السمت من الشمال الحقيقي، والارتفاع، وميل LNB
+ *  (موجب = مع عقارب الساعة للواقف خلف الطبق). على نموذج WGS84، دون انكسار الغلاف الجوي. */
+export function lookAngles(lat, lon, satLon) {
+  const f = rad(lat), l = rad(lon), a = 6378.137, e2 = 0.00669437999014, R = 42164.17, n = a / Math.sqrt(1 - e2 * Math.sin(f) ** 2);
+  const dx = R * Math.cos(rad(satLon)) - n * Math.cos(f) * Math.cos(l), dy = R * Math.sin(rad(satLon)) - n * Math.cos(f) * Math.sin(l), dz = -n * (1 - e2) * Math.sin(f);
+  const east = -Math.sin(l) * dx + Math.cos(l) * dy;
+  const north = -Math.sin(f) * Math.cos(l) * dx - Math.sin(f) * Math.sin(l) * dy + Math.cos(f) * dz;
+  const up = Math.cos(f) * Math.cos(l) * dx + Math.cos(f) * Math.sin(l) * dy + Math.sin(f) * dz;
+  return {
+    az: (deg(Math.atan2(east, north)) + 360) % 360, el: deg(Math.atan2(up, Math.hypot(east, north))),
+    skew: deg(Math.atan2(Math.sin(rad(lon - satLon)), Math.tan(f))),
+  };
+}
+const WINDS = ['شمال', 'شمال شرق', 'شرق', 'جنوب شرق', 'جنوب', 'جنوب غرب', 'غرب', 'شمال غرب'];
+export const windName = a => WINDS[Math.round(((a % 360) + 360) % 360 / 45) % 8];
+
 /** يحوّل إحداثيات الجهاز إلى موقع بأقرب جهة رسمية، وإلا بحساب فلكي عام. */
 export function locate(lat, lon, tz) {
   let best = null;

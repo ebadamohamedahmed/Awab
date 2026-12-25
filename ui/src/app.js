@@ -8,7 +8,7 @@ import * as H from './hijri.js';
 /* ---------- الحالة والجسر مع أندرويد ---------- */
 const A = window.Android || null;
 const DEFAULTS = {
-  loc: T.CITIES[0], method: 'auto', hanafi: false, offsets: {}, hijri: 0, h24: false, arabicDigits: false, theme: 'auto', fs: 27,
+  loc: T.CITIES[0], method: 'auto', hanafi: false, offsets: {}, sat: true, hijri: 0, h24: false, arabicDigits: false, theme: 'auto', fs: 27,
   notify: false, muted: {}, before: 0, azkarNotify: false, dailyNotify: false, dailyHour: 9, adhan: { list: [], voice: '', fajr: 'same', loud: false }, tas: { i: 0, n: 0, goal: 33, total: 0 },
 };
 const store = {
@@ -192,35 +192,52 @@ function calendarView() {
 }
 
 /* ---------- القبلة ---------- */
-let heading = null, headingAcc = 3, aligned = false, smooth = null;
+let targets = [], smooth = null;
+const KAABA_ICON = '<rect x="-13" y="-13" width="26" height="26" rx="2" fill="#10151d" stroke="var(--raised)" stroke-width="2"/><rect x="-13" y="-6" width="26" height="4" fill="#d9a83a"/>';
+const SAT_ICON = '<g fill="none" stroke="var(--sat)" stroke-width="2.200" stroke-linejoin="round"><rect x="-4.500" y="-6" width="9" height="12" rx="1.500" fill="var(--raised)"/><rect x="-16" y="-4" width="8" height="8" fill="var(--raised)"/><rect x="8" y="-4" width="8" height="8" fill="var(--raised)"/><path d="M-8 0h3.500M4.500 0H8"/></g>';
+const delta = (a, h) => ((a - h) % 360 + 540) % 360 - 180;
+const dg = (x, d = 0) => `\u2066${num(x.toFixed(d))}°\u2069`; // عزل الاتجاه كي تبقى علامة الدرجة بعد الرقم
 function qiblaView() {
-  heading = null; smooth = null; aligned = false;
-  const q = T.qibla(S.loc.lat, S.loc.lon), dist = T.km(S.loc.lat, S.loc.lon, T.KAABA.lat, T.KAABA.lon);
-  let ticks = '';
-  for (let i = 0; i < 360; i += 10) ticks += `<line class="tick" x1="170" x2="170" y1="${i % 90 ? 22 : 18}" y2="${i % 30 ? 28 : 34}" transform="rotate(${i} 170 170)"/>`;
-  const dirs = [['ش', 0], ['ق', 90], ['ج', 180], ['غ', 270]].map(([l, a]) => `<text class="${a ? '' : 'north'}" x="170" y="56" text-anchor="middle" transform="rotate(${a} 170 170)">${l}</text>`).join('');
+  smooth = null;
+  const { lat, lon } = S.loc, q = T.qibla(lat, lon), dist = T.km(lat, lon, T.KAABA.lat, T.KAABA.lon), sat = S.sat ? T.lookAngles(lat, lon, T.ARABSAT_5A.lon) : null;
+  targets = [{ id: 'q', az: q, on: false }];
+  if (sat && sat.el > 0) targets.push({ id: 's', az: sat.az, on: false });
+  let marks = '';
+  for (let i = 0; i < 360; i += 5) marks += `<line class="tick" x1="170" x2="170" y1="14" y2="${i % 10 ? 19 : i % 30 ? 23 : 28}" transform="rotate(${i} 170 170)"/>`;
+  for (let i = 0; i < 360; i += 30) marks += i % 90
+    ? `<text class="deg" x="170" y="44" text-anchor="middle" transform="rotate(${i} 170 170)">${num(i)}</text>`
+    : `<text class="card${i ? '' : ' north'}" x="170" y="47" text-anchor="middle" transform="rotate(${i} 170 170)">${T.windName(i)}</text>`;
+  const satY = sat && Math.abs(delta(sat.az, q)) < 24 ? 122 : 74;
+  const satMark = sat && sat.el > 0 ? `<g transform="rotate(${sat.az} 170 170)"><line x1="170" x2="170" y1="170" y2="${satY + 10}" stroke="var(--sat)" stroke-width="2" stroke-dasharray="5 5"/><g transform="translate(170 ${satY})">${SAT_ICON}</g></g>` : '';
+  const row = (id, ico, name, az, detail) => `<li><div class="row"><svg width="34" height="34" viewBox="-18 -18 36 36" aria-hidden="true">${ico}</svg><span>${name}<small>${detail}</small></span><span class="to"><b class="num">${dg(az, 1)}</b><small id="to-${id}">${T.windName(az)}</small></span></div></li>`;
   view.innerHTML = `<div class="page qibla"><h1>القبلة من ${esc(S.loc.name)}</h1>
-  <svg class="dial" viewBox="0 0 340 340" role="img" aria-label="القبلة على زاوية ${Math.round(q)} درجة من الشمال"><circle class="ring" cx="170" cy="170" r="160"/><g id="rose">${ticks}${dirs}
-  <g transform="rotate(${q} 170 170)"><path class="needle" d="M170 78 L188 178 L170 168 L152 178Z"/><g transform="translate(170 58)"><rect x="-13" y="-13" width="26" height="26" rx="2" fill="#10151d" stroke="var(--raised)" stroke-width="2"/><rect x="-13" y="-6" width="26" height="4" fill="#d9a83a"/></g></g></g>
-  <path d="M170 0 L160 -0 L170 16 L180 0Z" fill="var(--sun)"/></svg>
-  <p class="bearing num" id="turn">${num(Math.round(q))}°</p><p class="hint" id="qhint"></p>
-  <p class="hint">المسافة إلى الكعبة ${num(Math.round(dist).toLocaleString('en-US'))} كم</p></div>`;
-  $('#qhint').textContent = A ? 'ضع الهاتف أفقيًا أمامك' : 'من الشمال الحقيقي باتجاه عقارب الساعة. تعمل البوصلة الحية داخل التطبيق.';
-  A?.startCompass(S.loc.lat, S.loc.lon);
+  <svg class="dial" viewBox="0 0 340 340" role="img" aria-label="القبلة على ${Math.round(q)} درجة${satMark ? `، وعربسات 5A على ${Math.round(sat.az)} درجة` : ''} من الشمال"><circle class="ring" cx="170" cy="170" r="160"/><g id="rose">${marks}${satMark}
+  <g transform="rotate(${q} 170 170)"><path class="needle" d="M170 92 L185 180 L170 171 L155 180Z"/><g transform="translate(170 74)">${KAABA_ICON}</g></g></g>
+  <path d="M160 0h20l-10 16z" fill="var(--sun)"/></svg>
+  <p class="bearing num" id="now">${dg(q)}</p><p class="hint" id="qhint"></p>
+  <ul class="list aims">${row('q', KAABA_ICON, 'القبلة', q, `${num(Math.round(dist).toLocaleString('en-US'))} كم إلى الكعبة`)}
+  ${sat ? sat.el > 0 ? row('s', SAT_ICON, T.ARABSAT_5A.name, sat.az, `الارتفاع ${dg(sat.el, 1)}، ميل LNB ${dg(Math.abs(sat.skew), 1)} ${sat.skew >= 0 ? 'مع' : 'عكس'} عقارب الساعة`) : `<li><p class="row">${T.ARABSAT_5A.name} تحت الأفق من هذا الموقع.</p></li>` : ''}</ul></div>`;
+  $('#qhint').textContent = A ? 'ضع الهاتف أفقيًا أمامك' : 'الزوايا من الشمال الحقيقي باتجاه عقارب الساعة. تعمل البوصلة الحية داخل التطبيق.';
+  A?.startCompass(lat, lon);
 }
 function onHeading(h, acc) {
   if (tab !== 'qibla' || !$('#rose')) return;
   const hint = $('#qhint');
-  if (h === null) { hint.textContent = 'لا توجد بوصلة في هذا الجهاز. الزاوية محسوبة من الشمال الحقيقي باتجاه عقارب الساعة.'; return; }
-  smooth = smooth === null ? h : smooth + (((h - smooth) % 360 + 540) % 360 - 180) * 0.25;
+  if (h === null) { hint.textContent = 'لا توجد بوصلة في هذا الجهاز. الزوايا محسوبة من الشمال الحقيقي باتجاه عقارب الساعة.'; return; }
+  smooth = smooth === null ? h : smooth + delta(h, smooth) * 0.25;
+  const head = (smooth % 360 + 360) % 360;
   $('#rose').setAttribute('transform', `rotate(${(-smooth).toFixed(1)} 170 170)`);
-  const diff = ((T.qibla(S.loc.lat, S.loc.lon) - smooth) % 360 + 540) % 360 - 180, on = Math.abs(diff) < (aligned ? 5 : 3);
-  if (on && !aligned) A?.haptic();
-  aligned = on;
-  $('.dial').classList.toggle('on', on);
-  $('#turn').textContent = on ? 'أنت باتجاه القبلة' : num(Math.abs(Math.round(diff))) + '°';
+  for (const t of targets) {
+    const d = delta(t.az, head), on = Math.abs(d) < (t.on ? 5 : 3), el = $('#to-' + t.id);
+    if (on && !t.on) A?.haptic();
+    t.on = on;
+    el.textContent = on ? 'أمامك' : `${dg(Math.abs(d))} ${d > 0 ? 'يمينًا' : 'يسارًا'}`;
+    el.closest('.to').classList.toggle('on', on);
+  }
+  $('.dial').classList.toggle('on', targets[0].on);
+  $('#now').textContent = `${dg(Math.round(head) % 360)} ${T.windName(head)}`;
   hint.classList.toggle('warn', acc < 2);
-  hint.textContent = acc < 2 ? 'دقة البوصلة منخفضة. حرّك الهاتف على شكل رقم 8 وأبعده عن المعادن.' : on ? '' : diff > 0 ? 'أدر الهاتف إلى اليمين' : 'أدر الهاتف إلى اليسار';
+  hint.textContent = acc < 2 ? 'دقة البوصلة منخفضة. حرّك الهاتف على شكل رقم 8 وأبعده عن المعادن.' : targets[0].on ? 'أنت باتجاه القبلة' : 'اتجاه الهاتف الآن';
 }
 
 /* ---------- الأذكار ---------- */
@@ -323,6 +340,7 @@ function settingsView() {
   ${step('hijri', 'فرق رؤية الهلال', S.hijri, 'اليوم: ' + hText(H.toHijri(today(), S.hijri)))}
   ${sel('theme', 'المظهر', [['auto', 'حسب الهاتف'], ['light', 'فاتح'], ['dark', 'داكن']], S.theme)}
   ${sel('fs', 'حجم خط الأذكار', [[23, 'صغير'], [27, 'متوسط'], [32, 'كبير'], [38, 'كبير جدًا']], S.fs)}
+  ${sw('sat', 'عربسات 5A في شاشة القبلة', '', S.sat)}
   ${sw('h24', 'توقيت 24 ساعة', '', S.h24)}${sw('arabicDigits', 'أرقام عربية (١٢٣)', '', S.arabicDigits)}</ul>
   <h2 class="sec">عن التطبيق</h2><p class="sub">يعمل دون إنترنت، ولا يرسل موقعك إلى أي جهة. المواقيت محسوبة على الجهاز، فإن اختلفت عن أذان مسجدك فاعتمد المسجد واضبط الفرق بالدقائق أعلاه.</p></div>`;
   sheet.scrollTop = y;
