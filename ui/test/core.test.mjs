@@ -111,3 +111,20 @@ test('زوايا عربسات 5A: تطابق المعادلة الكروية، �
   assert.ok(T.lookAngles(40.7, -74, 30.5).el < 0); assert.ok(T.lookAngles(-6.2, 106.8, 30.5).az > 270);
   assert.equal(T.windName(258), 'غرب'); assert.equal(T.windName(227), 'جنوب غرب'); assert.equal(T.windName(359), 'شمال');
 });
+test('الترجمة: كل نص تستدعيه الواجهة أو بياناتها له مقابل إنجليزي', async () => {
+  const { readFileSync } = await import('node:fs'), I = await import('../src/i18n.js'), D = await import('../src/daily.js');
+  const need = new Set(), ar = /[\u0600-\u06FF]/;
+  for (const f of ['app', 'times']) for (const m of readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8').matchAll(/\bL\(((?:[^()'`]|'[^']*'|\([^()]*\))*)/g)) for (const q of m[1].matchAll(/'([^']*)'/g)) if (ar.test(q[1])) need.add(q[1]);
+  assert.ok(need.size > 130, String(need.size));
+  for (const x of [...T.CITIES.map(c => c.name), ...T.METHODS.map(m => m[1]), ...Object.values(T.NAMES), ...H.HMONTHS, ...H.GMONTHS, ...H.WEEKDAYS, ...H.EVENTS.map(e => e[2]), ...AZKAR.flatMap(c => [c.name, c.when, ...c.items.map(i => i.h)]).filter(Boolean)]) need.add(x);
+  assert.deepEqual([...need].filter(x => !I.EN[x]), []);
+  assert.deepEqual(Object.entries(I.EN).filter(([k, v]) => ar.test(v.replace('١٢٣', '')) || (k.match(/\{\d\}/g) || []).sort().join() !== (v.match(/\{\d\}/g) || []).sort().join()), []);
+  I.setLang('en');
+  try {
+    for (const s of [...AZKAR.flatMap(c => c.items.map(i => i.s)), ...HADITH.map(h => h.s), ...DUAS.map(h => h.s), ...quranDuas().map(q => q.s)]) assert.ok(!ar.test(I.source(s)), I.source(s));
+    for (const h of HADITH) assert.ok(!ar.test(I.narrator(h.r)), h.r);
+    for (const c of T.CITIES) { assert.ok(!ar.test(I.country(c.country)), c.country); assert.ok(!ar.test(T.methodLabel(c, S)), T.methodLabel(c, S)); }
+    assert.equal(I.source('البخاري (15) ومسلم'), 'al-Bukhari (15) and Muslim'); assert.equal(I.source('أبو داود وابن ماجه'), 'Abu Dawud and Ibn Majah'); assert.equal(I.source('سورة الناس'), 'Surah al-Nas');
+    const l = T.buildSchedule(T.CITIES[0], { ...S, notify: true, before: 10, azkarNotify: true }, new Date('2026-12-25T00:00:00Z'), 8); assert.ok(!ar.test(l)); assert.ok(l.includes('Time for Jumu’ah|Ajman') && l.includes('Maghrib in 10 minutes'));
+  } finally { I.setLang('ar'); }
+});

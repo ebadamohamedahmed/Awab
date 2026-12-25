@@ -172,3 +172,9 @@ svg{display:block}
   .qibla h1{grid-column:1/-1}
   .qibla .bearing{grid-row:3;grid-column:2}.qibla .hint{grid-row:4;grid-column:2;margin-top:0}.qibla .aims{grid-row:5;grid-column:2;align-self:start}
 }
+
+/* الإنجليزية: اتجاه من اليسار إلى اليمين */
+[dir=ltr] .count{text-align:left}
+[dir=ltr] .flip{transform:scaleX(-1)}
+[dir=ltr] .mini{font-size:12px}
+[dir=ltr] :is(h1,h2){word-spacing:.18em}

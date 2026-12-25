@@ -78,6 +78,6 @@ final class VoiceImporter {
         } catch (RuntimeException ignored) {
             // مزوّد ملفات لا يعطي الاسم
         }
-        return "أذان";
+        return c.getString(R.string.ch_adhan);
     }
 }

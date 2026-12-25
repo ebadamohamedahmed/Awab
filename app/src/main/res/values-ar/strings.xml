@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">أوّاب</string>
+    <string name="ch_prayer">دخول وقت الصلاة</string>
+    <string name="ch_adhan">الأذان</string>
+    <string name="stop_adhan">إيقاف الأذان</string>
+    <string name="adhan_preview">تجربة صوت الأذان</string>
+    <string name="ch_before">تذكير قبل الصلاة</string>
+    <string name="ch_daily">ذكر اليوم وحديثه</string>
+    <string name="ch_azkar">أذكار الصباح والمساء</string>
+</resources>

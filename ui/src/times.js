@@ -6,9 +6,12 @@ import 'mihrab-methods/oman';
 import 'mihrab-methods/jordan';
 import * as adhan from 'adhan';
 import { UAE_NAMES, WORLD } from './cities.js';
+import { L, isEn, source } from './i18n.js';
 
 export const KEYS = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
 export const NAMES = { fajr: 'الفجر', sunrise: 'الشروق', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' };
+/** اسم الصلاة بلغة الواجهة؛ ظهر الجمعة يظهر باسمها. */
+export const prayerName = (k, friday) => (k === 'dhuhr' && friday ? (isEn() ? 'Jumu’ah' : 'الجمعة') : L(NAMES[k]));
 const AUTHORITIES = ['uae', 'saudi', 'egypt', 'qatar', 'oman', 'jordan'];
 const MAX_KM = 60;
 
@@ -85,7 +88,7 @@ function resolved(loc, s) {
 }
 export function methodLabel(loc, s) {
   const m = resolved(loc, s);
-  return AUTH_LABEL[m] || (METHODS.find(x => x[0] === m) || [, ''])[1];
+  return L(AUTH_LABEL[m] || (METHODS.find(x => x[0] === m) || [, ''])[1]);
 }
 
 /** مواقيت يوم مدني {y,m,d} → { fajr: Date, … }، أو null لوقت لا يتحقق. */
@@ -155,19 +158,19 @@ export function buildSchedule(loc, s, now, days, daily) {
     const c = addDays(today, i), t = dayTimes(loc, s, c), fri = weekday(c) === 5;
     for (const k of KEYS) {
       if (!s.notify || k === 'sunrise' || !t[k] || s.muted?.[k]) continue;
-      const n = k === 'dhuhr' && fri ? 'الجمعة' : NAMES[k];
-      push(t[k], prayerChannel(s, k), `حان وقت صلاة ${n}`, loc.name);
-      if (s.before) push(new Date(+t[k] - s.before * 60000), 'before', `صلاة ${n} بعد ${s.before} دقيقة`, loc.name);
+      const n = prayerName(k, fri), city = L(loc.name);
+      push(t[k], prayerChannel(s, k), L('حان وقت صلاة {0}', n), city);
+      if (s.before) push(new Date(+t[k] - s.before * 60000), 'before', L('صلاة {0} بعد {1} دقيقة', n, s.before), city);
     }
     if (s.dailyNotify && daily) {
       const noon = Date.UTC(c.y, c.m - 1, c.d, 12), z = civil(new Date(noon), loc.tz);
       const at = new Date(noon + (s.dailyHour - z.h) * 3600000 - z.min * 60000), x = daily(c);
-      push(at, 'daily', 'ذكر اليوم', `${x.zekr.t} [${x.zekr.s.replace(/[()]/g, "")}]`);
-      push(at, 'hadith', 'حديث اليوم', `${x.hadith.t} [${x.hadith.s.replace(/[()]/g, "")}]`);
+      push(at, 'daily', L('ذكر اليوم'), `${x.zekr.t} [${source(x.zekr.s).replace(/[()]/g, "")}]`);
+      push(at, 'hadith', L('حديث اليوم'), `${x.hadith.t} [${source(x.hadith.s).replace(/[()]/g, "")}]`);
     }
     if (s.azkarNotify) {
-      if (t.sunrise) push(new Date(+t.sunrise - 20 * 60000), 'azkar', 'أذكار الصباح', 'افتح التطبيق لقراءتها');
-      if (t.asr) push(new Date(+t.asr + 45 * 60000), 'azkar', 'أذكار المساء', 'افتح التطبيق لقراءتها');
+      if (t.sunrise) push(new Date(+t.sunrise - 20 * 60000), 'azkar', L('أذكار الصباح'), L('افتح التطبيق لقراءتها'));
+      if (t.asr) push(new Date(+t.asr + 45 * 60000), 'azkar', L('أذكار المساء'), L('افتح التطبيق لقراءتها'));
     }
   }
   return ev.sort((a, b) => a[0] - b[0]).map(e => e.join('|')).join('\n');
