@@ -54,5 +54,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mv app-debug.apk "Awab-${GITHUB_REF_NAME#v}.apk"
-          gh release create "$GITHUB_REF_NAME" "Awab-${GITHUB_REF_NAME#v}.apk" --verify-tag --title "أوّاب ${GITHUB_REF_NAME#v}" --notes-file RELEASE_NOTES.md
+          version="${GITHUB_REF_NAME#v}"
+          apk="Awab-$version.apk"
+          mv app-debug.apk "$apk"
+          # الإصدار موجود إن أُنشئ من موقع GitHub، وغير موجود إن رُفع الوسم من git
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --title "أوّاب $version" --notes-file RELEASE_NOTES.md
+            gh release upload "$GITHUB_REF_NAME" "$apk" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$apk" --verify-tag --title "أوّاب $version" --notes-file RELEASE_NOTES.md
+          fi

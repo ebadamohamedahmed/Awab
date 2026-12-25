@@ -18,11 +18,7 @@
 
 ## نشر إصدار جديد
 
-حدّث `versionCode` و`versionName` في `app/build.gradle` ونص `RELEASE_NOTES.md`، ثم ارفع وسمًا بالرقم نفسه:
-
-```
-git tag v1.4 && git push origin v1.4
-```
+حدّث `versionCode` و`versionName` في `app/build.gradle` ونص `RELEASE_NOTES.md`، ثم أنشئ إصدارًا من [هذه الصفحة](https://github.com/ebadamohamedahmed/Awab/releases/new) بوسم يطابق الرقم، مثل `v1.4`. يُرفق ملف APK تلقائيًا خلال دقيقتين تقريبًا.
 
 ## البنية
 
